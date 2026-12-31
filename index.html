@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self'; manifest-src 'self'; worker-src 'self'">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Game Scores">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest?v=trophy"><link rel="apple-touch-icon" href="trophy-180.png"><link rel="icon" href="trophy-180.png">
 <title>Board game scores</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1c26);--ink:light-dark(#10242f,#f1f6f7);--soft:light-dark(#526771,#a9bcc4);--line:light-dark(#d5dfe2,#2b4350);--field:light-dark(#f1f5f5,#162d39);--j:light-dark(#c2255c,#e0457b);--s:light-dark(#0b6b7a,#14899b);--jt:light-dark(#c2255c,#ff9dbd);--st:light-dark(#0b6b7a,#7fdbe6);--go:light-dark(#10242f,#ffc53d);--goink:light-dark(#fff,#10242f);--bad:light-dark(#b3261e,#ffaca4)}
@@ -386,7 +386,7 @@ settings(){const c=['players','games'].map(k=>list(k).length),at=+localStorage.g
  <div class="chips">${btn('backup','','Save a backup')}<label class="ph" style="background:var(--bg);color:var(--ink);border:1.5px solid var(--line)">Bring in a backup<input type="file" id="imp" data-import="1"></label></div>${btn('pastebackup','','Paste a backup','link')}
  ${F.pb?'<textarea id="restore" data-restore="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the backup here" aria-label="Backup text"></textarea>':''}
  ${F.bk?`<div class="shot"><p role="status" style="margin:0 0 10px"><b>${esc(F.bk.at)}</b></p><div class="chips">${btn('copybackup','','Copy the backup')}<a class="ph" download="game-scores-${iso(Date.now())}.json" href="data:application/json;charset=utf-8,${encodeURIComponent(backupText())}">Download file</a></div>${F.bk.show?`<textarea readonly aria-label="Your backup">${esc(backupText())}</textarea>`:''}</div>`:''}
- <h2>Photo scoring</h2><p>You take the photo in the free DeepSeek app, then paste the reply here. DeepSeek gets the photo. This app never does. Jaipur and Sea Salt & Paper only.</p><p class="soft small">Your scores stay on this device. Nothing here costs money.</p><p class="soft small">Version 4</p>`},
+ <h2>Photo scoring</h2><p>You take the photo in the free DeepSeek app, then paste the reply here. DeepSeek gets the photo. This app never does. Jaipur and Sea Salt & Paper only.</p><p class="soft small">Your scores stay on this device. Nothing here costs money.</p><p class="soft small">Version 5</p>`},
 'new'(){const k=F.game||'jaipur',G=GAMES[k],cup=S.cups[F.cup],ids=cup?cup.players:active().map(p=>p.id);
  const cups=list('cups').filter(c=>(c.game==='any'||c.game===k)&&!cupResult(c,list('games')).win);
  return`${btn('back','play','Back','link')}<h1>${G.simple?'Add result':'New game'}</h1><div class="chips">${Object.keys(GAMES).map(x=>chip('kind',x,esc(GAMES[x].name),x===k)).join('')}</div>
