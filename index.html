@@ -27,9 +27,9 @@ button:disabled{opacity:.5;cursor:default}
 input:not([type=date]),select,input[type=date]{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;font-size:17px}
 label,.lab{display:block;font-weight:600;margin:16px 0 6px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.tile{position:relative;padding:0;border-radius:20px;overflow:hidden;color:#fff;text-align:left;aspect-ratio:3/4;max-height:380px;width:100%}
+.tile{position:relative;padding:0;border-radius:20px;overflow:hidden;color:#fff;text-align:left;aspect-ratio:1;width:100%}.tiles>:last-child:nth-child(odd){grid-column:1/-1}.tiles>:last-child:nth-child(odd) .tile{aspect-ratio:2}.tiles>div>button:not(.tile){width:100%;margin-top:8px}
 .tile svg{position:absolute;inset:0;width:100%;height:100%}
-.tile span{position:absolute;left:16px;right:12px;top:14px;font:800 clamp(24px,7vw,34px)/1 Gabarito,sans-serif}
+.tile span{position:absolute;left:16px;right:12px;top:14px;font:800 clamp(22px,6.4vw,32px)/1 Gabarito,sans-serif}
 .tile small{position:absolute;left:12px;bottom:12px;background:#fff;color:#10242f;border-radius:10px;padding:8px 12px;font-size:15px;font-weight:700}
 .rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .rows>li{border-bottom:1px solid var(--line)}
@@ -37,7 +37,7 @@ label,.lab{display:block;font-weight:600;margin:16px 0 6px}
 .row .grow{flex:1}.row b{font-weight:700}.row .grow span{display:block;overflow-wrap:anywhere}
 .num{font:700 24px/1 Gabarito,sans-serif;font-variant-numeric:tabular-nums}
 .av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 16px/1 Gabarito,sans-serif}
-.mark{flex:none;width:12px;height:36px;border-radius:6px}.jaipur{background:var(--j)}.ssp{background:var(--s)}
+.mark{flex:none;width:12px;height:36px;border-radius:6px}.jaipur{background:var(--j)}.ssp{background:var(--s)}.uno{background:#1f5fae}.unoflip{background:#5b3a9e}.nomercy{background:#1f6b3b}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--bg);padding:6px 14px;max-width:100%;overflow-wrap:anywhere}
 .chips [aria-pressed=true]{background:var(--go);color:var(--goink);border-color:var(--go)}
@@ -46,7 +46,7 @@ label,.lab{display:block;font-weight:600;margin:16px 0 6px}
 .board .av{box-shadow:0 0 0 2px #fff}.board{margin:-18px -16px 0;padding:20px 16px;color:#fff}
 .board h1{font-size:28px;margin-bottom:14px}.board .soft{color:#fff}
 .pl{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0}
-.pl .num{font-size:36px}.pl b{font-size:18px;overflow-wrap:anywhere}
+.pl .num{font-size:36px}.lbl{font:700 20px/1 Gabarito,sans-serif}.pl b{font-size:18px;overflow-wrap:anywhere}
 .bar{grid-column:1/-1;height:10px;border-radius:5px;background:#0003;overflow:hidden}.bar i{display:block;height:100%;background:#ffc53d;border-radius:5px}
 .seals{display:flex;gap:8px}.seals i{width:34px;height:34px;border-radius:50%;border:2px dashed #fff9}.seals .on{border:0;background:radial-gradient(circle,#ffc53d 44%,#fff 46% 54%,#ffc53d 56%)}
 .won{background:#ffc53d;color:#10242f;margin:0 -16px;padding:16px;font:800 26px/1.1 Gabarito,sans-serif;overflow-wrap:anywhere}
@@ -111,7 +111,7 @@ const db={
 };
 const good={
  players:p=>typeof p.name==='string',
- games:g=>['jaipur','ssp'].includes(g.game)&&Array.isArray(g.players)&&g.players.length>1&&g.players.every(p=>/^\w+$/.test(p))&&Array.isArray(g.rounds)&&g.rounds.every(plain)&&Number.isFinite(g.at),
+ games:g=>Object.hasOwn(GAMES,g.game)&&Array.isArray(g.players)&&g.players.length>1&&g.players.every(p=>/^\w+$/.test(p))&&Array.isArray(g.rounds)&&g.rounds.every(plain)&&Number.isFinite(g.at),
  cups:c=>typeof c.name==='string'&&Array.isArray(c.players)&&['first','count'].includes(c.format)&&Number.isFinite(c.n)&&Number.isFinite(c.at)
 };
 // Add what is missing from a backup. Anything already here stays as it is, except a game with more rounds in the backup.
@@ -129,7 +129,9 @@ window.claude={merge,use:async n=>n==='db'?db:null,
 </script>
 <script id="engine">
 // Pure rules. No page access here.
-const GAMES={jaipur:{name:'Jaipur',min:2,max:2},ssp:{name:'Sea Salt & Paper',min:2,max:4}};
+const GAMES={jaipur:{name:'Jaipur',min:2,max:2},ssp:{name:'Sea Salt & Paper',min:2,max:4},
+ // simple: one winner, no points. The game holds one round with the winner in "by".
+ uno:{name:'UNO',min:2,max:10,simple:1},unoflip:{name:'UNO Flip',min:2,max:10,simple:1},nomercy:{name:'Monopoly Deal No Mercy',min:2,max:5,simple:1}};
 const TARGET={2:40,3:35,4:30};
 const N=v=>/^\d{1,3}$/.test(String(v??'').trim())?+v:null;
 // Jaipur round: tok = rupees without the camel token. Ties: bonus tokens, then goods tokens, then a manual pick.
@@ -152,6 +154,7 @@ function sspRound(r,ps){
 }
 function result(g){
   const ps=g.players,tot={};ps.forEach(p=>tot[p]=0);let win=null,need=false;const rounds=[];
+  if(GAMES[g.game].simple){const by=g.rounds?.[0]?.by;if(ps.includes(by)){win=by;tot[by]=1}return{tot,win,need,rounds}}
   for(const r of g.rounds||[]){
     if(g.game==='jaipur'){const x=jaipurRound(r,ps);rounds.push(x);if(!win&&x.win){tot[x.win]++;if(tot[x.win]===2)win=x.win}}
     else{const x=sspRound(r,ps);rounds.push(x);if(win||need)continue;
@@ -231,6 +234,7 @@ const line=(pic,t,d)=>`<li class="rl">${pic}<span><b>${t}</b><span>${d}</span></
 const steps=(n,v)=>`<span class="steps">${v.map((x,i)=>`<span><small>${n[i]}</small><b>${x}</b></span>`).join('')}</span>`;
 const link=(u,t)=>`<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`;
 const GZ='https://i.gzn.jp/img/2021/01/23/jaipur/',WE='https://i0.wp.com/whatsericplaying.com/wp-content/uploads/2023/09/';
+const tag=(t,c,f='#fff')=>`<span class="card" style="background:${c};color:${f};font:800 19px/1 Gabarito,sans-serif">${t}</span>`,sheet=(t,u)=>['source','Where these rules come from',()=>`<p>${t}</p><ul class="pts">${u.map(x=>link(...x)).join('')}</ul>`];
 const SEA='#0f8794',DEEP='#17407a';
 const RULES={
 jaipur:{lead:'Trade goods and earn more rupees than your rival. Win 2 rounds to win the game.',parts:[
@@ -258,7 +262,37 @@ ssp:{lead:'Collect sets of cards for points. Choose when to end the round, or be
 <div class="two"><div><b>You have the most, or tie</b>You score card points plus color bonus. The others score only their color bonus.</div><div><b>Someone beats you</b>You score only your color bonus. The others score their card points.</div></div>
 <p><b>Color bonus:</b> 1 point per card of your most common color.</p><p>Example: you call with 9 card points and 4 blue cards. Your rival has 8 card points and 3 yellow cards. You score 9 + 4 = 13. Your rival scores 3. If your rival had 10 card points, you would score 4 and your rival 10.</p>
 <h3>If the deck runs out</h3><p>If the deck is empty at the end of a turn, the round ends. Nobody scores.</p><h3>Next round</h3><p>Shuffle every card back in. The player to the left of whoever ended the round starts.</p><p><b>Tied at the end of the game?</b> The better score in the last round wins.</p>`],
-['photos','Photos of the real cards',()=>`<p class="soft">These open on What’s Eric Playing?, who took the photos.</p><ul class="pts">${link(WE+'cards-1-1.jpg','Many cards laid out')}${link(WE+'cards-2.jpg','Penguins, shark, shells and boats')}${link(WE+'cards-4.jpg','Lighthouse, mermaid and fish')}${link(WE+'gameplay-2-3.jpg','Crabs')}${link(WE+'gameplay-1-3.jpg','Shark and swimmer')}${link(WE+'in-progress-2.jpg','A game in progress')}${link('https://whatsericplaying.com/2023/09/18/sea-salt-paper/','Full review with photos')}</ul><p class="soft small">Base game only. The Extra Salt and Extra Pepper cards are not covered.</p>`]]}
+['photos','Photos of the real cards',()=>`<p class="soft">These open on What’s Eric Playing?, who took the photos.</p><ul class="pts">${link(WE+'cards-1-1.jpg','Many cards laid out')}${link(WE+'cards-2.jpg','Penguins, shark, shells and boats')}${link(WE+'cards-4.jpg','Lighthouse, mermaid and fish')}${link(WE+'gameplay-2-3.jpg','Crabs')}${link(WE+'gameplay-1-3.jpg','Shark and swimmer')}${link(WE+'in-progress-2.jpg','A game in progress')}${link('https://whatsericplaying.com/2023/09/18/sea-salt-paper/','Full review with photos')}</ul><p class="soft small">Base game only. The Extra Salt and Extra Pepper cards are not covered.</p>`]]},
+uno:{lead:'Be the first to get rid of all your cards.',parts:[
+['quick','Quick version',()=>li(['Play 1 card that matches the top card by <b>color, number or symbol</b>. Or play a wild.','No match? Draw 1 card. Play that card right away if it fits.','Say <b>UNO</b> when you have 1 card left.','Play your last card to win.'])],
+['setup','Setup',()=>ol(['Pick a dealer. Shuffle and deal 7 cards each.','Put the rest face down as the draw pile.','Turn up the top card to start the discard pile. If this is an action card, set it aside and turn up the next.','The player to the left of the dealer starts. Play goes clockwise.'])],
+['turn','Your turn',()=>`${li(['Play 1 matching card, or draw 1.','A drawn card that fits is playable at once. Otherwise your turn ends.','You are free to draw even when you hold a card that fits.'])}<p>Draw pile empty? Shuffle the discard pile and keep going.</p>`],
+['action','Action cards',()=>lines([line(tag('+2','#d9362b'),'Draw Two','The next player draws 2 and misses a turn.'),line(tag('&#8644;','#2b7a2f'),'Reverse','Play changes direction.'),line(tag('&#8856;','#1f5fae'),'Skip','The next player misses a turn.')])],
+['wild','Wild cards',()=>`${lines([line(tag('W','#10242f'),'Wild','Play on anything. Pick the next color.'),line(tag('+4','#10242f'),'Wild Draw Four','Pick the next color. The next player draws 4 and misses a turn. Legal only if you hold no card of the current color.')])}
+<h3>Challenge a Wild Draw Four</h3>${li(['The player who must draw is the one who challenges.','The other player shows you their hand.','They broke the rule: they draw 4 instead.','They played fairly: you draw 6 and miss your turn.'])}
+<h3>Other wilds</h3><p>Packs differ. Read the wilds in your box.</p>${li(['<b>Shuffle Hands:</b> collect every hand, shuffle, and deal all the cards out again. Start with the player to your left. Pick the color.','<b>Swap Hands:</b> swap your whole hand with one player. Pick the color.','<b>Customizable:</b> agree a house rule and write it on the card in pencil before you play.'])}`],
+['uno','Saying UNO',()=>'<p>Say UNO when you are down to 1 card. If another player catches you before the next turn begins, draw 2 cards.</p>'],
+['miss','Easy to forget',()=>li(['After you draw, only the drawn card is playable that turn.','Mattel’s sheets have no stacking. You do not pass on a Draw Two or Wild Draw Four by adding your own.','Points are optional. This app records who won.'])],
+sheet('Mattel’s own instruction sheets. The 2 sheets differ on small points, such as the first card. This page follows the first one.',[['https://service.mattel.com/instruction-sheets/files/W2087%20UNO[English-French-German-Italian-Dutch-Spanish-Portuguese-Swedish-Finish-Danish-Norwegian-Polish-Czech-Slovak-Hungarian-Russian-Greek-Turkish-Arabic][19A].PDF.pdf','UNO sheet W2087'],['https://service.mattel.com/instruction_sheets/42003-Wild.pdf','UNO sheet 42003']])]},
+unoflip:{lead:'UNO with two sided cards. A Flip card turns every card in the game to the other side.',parts:[
+['quick','Quick version',()=>li(['Play like UNO. Match by <b>color, number or symbol</b>.','Start on the <b>Light Side</b>.','Someone plays a <b>Flip</b>: turn over your hand, the draw pile and the discard pile. Now you play the <b>Dark Side</b>.','The next Flip turns everything back.','Say UNO at 1 card. Get rid of all your cards to win.'])],
+['setup','Setup',()=>ol(['Turn every card the same way, Light Sides together.','Each player draws a card. The highest number deals. Symbols count as 0.','Shuffle and deal 7 cards each. Hold them with the Light Side toward you.','Put the rest Light Side down as the draw pile.','Turn up the top card to start the discard pile. An action card takes effect at once. Put a Wild Draw Two back and turn up another.','The player to the left of the dealer starts.'])],
+['turn','Your turn',()=>`${li(['Play 1 matching card or a wild.','No match? Draw 1. Play the drawn card at once if it fits.','You are free to draw instead of playing. Then only the drawn card is playable that turn.'])}<p>Draw pile empty? Shuffle the discard pile and keep going.</p>`],
+['light','Light Side cards',()=>`<p>These have a white border.</p>${lines([line(tag('+1','#d9362b'),'Draw One','The next player draws 1 and misses a turn.'),line(tag('&#8644;','#2b7a2f'),'Reverse','Play changes direction.'),line(tag('&#8856;','#1f5fae'),'Skip','The next player misses a turn.'),line(tag('W','#10242f'),'Wild','Pick the next color.'),line(tag('+2','#10242f'),'Wild Draw Two','Pick the next color. The next player draws 2 and misses a turn. Legal only if you hold no card of the current color.')])}`],
+['dark','Dark Side cards',()=>lines([line(tag('+5','#b0306a'),'Draw Five','The next player draws 5 and misses a turn.'),line(tag('&#8644;','#0f7c86'),'Reverse','Play changes direction.'),line(tag('&#8856;','#c2571a'),'Skip Everyone','Everyone else misses a turn. You play again.'),line(tag('W','#10242f'),'Wild','Pick the next color.'),line(tag('+?','#10242f'),'Wild Draw Color','Pick a color. The next player draws until they get that color, then misses a turn. Legal only if you hold no card of the current color.')])],
+['challenge','Challenge a draw wild',()=>`<p>Think the player held the current color? Challenge. They show you their hand.</p>${li(['They broke the rule: they draw the cards instead of you.','They played fairly: you draw the cards, plus 2 more.'])}<p>This works for Wild Draw Two and Wild Draw Color.</p>`],
+['miss','Easy to forget',()=>li(['Caught not saying UNO before the next turn begins? Draw 2.','A Flip card needs a matching color or another Flip.','Points are optional. This app records who won.'])],
+sheet('Mattel’s own instruction sheet.',[['https://service.mattel.com/instruction_sheets/GDR44-English.pdf','UNO Flip sheet GDR44']])]},
+nomercy:{lead:'Collect 3 complete property sets in 3 different colors. The first to do so wins at once.',parts:[
+['quick','Quick version',()=>`<p class="soft small">Hasbro’s own sheet was not online. These rules come from a Geeky Hobbies guide. Your box has the final word.</p>${li(['Draw 2 cards. Draw 5 if your hand is empty.','Pay off your debts first.','Play up to 3 cards.','Finish with 7 cards or fewer.','3 complete sets in 3 colors win.'])}`],
+['setup','Setup',()=>ol(['Each player picks a color and takes its 3 debt chips.','Take 1 reference card each.','Shuffle the rest. Deal 5 cards each.','Put the other cards face down as the draw pile.','The last person to win any game starts. Play goes to the left.'])],
+['turn','Your turn',()=>`${ol(['Draw 2 cards, or 5 if your hand is empty.','Pay any debt you owe.','Play up to 3 cards. Paying a debt uses 1 of these plays.','Discard down to 7 cards.'])}<h3>3 ways to play a card</h3>${li(['<b>Bank.</b> Put money or an action card in front of you as money. A banked action card is money for good.','<b>Property.</b> Add the card to your collection.','<b>Action.</b> Use the effect.'])}`],
+['sets','Sets and wild properties',()=>li(['Each property shows how many cards its set needs.','A 2 color wild counts as either color.','An any color wild does not make a set by itself. You never pay with one.','Change the color of your wilds on your turn for free.'])],
+['pay','Paying and debt',()=>`${li(['Pay from your Bank and your properties. Never from your hand.','Nobody gives change.','You choose what to hand over.'])}<h3>Not enough to pay?</h3>${ol(['Hand over all the cards in your Bank and collection.','Give that player 1 debt chip, however much is missing.','On your next turn, give them any 1 card from your hand. They play the card at once.','Take your chip back.'])}<p>No chips left? You take on no more debt.</p>`],
+['rent','Rent',()=>li(['<b>Rent:</b> pick a color you own. Every other player pays you the rent shown for the number of cards you have.','<b>Double Rent:</b> the same, times 2.','<b>Shack:</b> adds 5 million to the rent of one set, before doubling. 1 per set.'])],
+['steal','Action cards that take things',()=>li(['<b>Deal Breaker:</b> steal a complete set.','<b>Super Sly Deal:</b> pick a color. Take every property of this color from everyone, even from complete sets. Matching wilds come too.','<b>Market Crash:</b> take 1 property from each player.','<b>Heist:</b> take 1 card from each player’s Bank.','<b>Yoink!:</b> one player owes you 10 million.','<b>Unfair Trade:</b> swap your whole Bank with another player’s. You need 1 card or more in yours.','<b>Tough Luck:</b> name property, money or action. Take all cards of that type from one player’s hand.','<b>Forced Debt:</b> take a debt chip from a player.','<b>Tax Collector:</b> a player keeps 1 Bank card and gives the rest to other players.','<b>Repossession:</b> a player keeps 1 property and gives the rest to other players.'])],
+['help','Action cards that help you',()=>li(['<b>Pass Go, Go, Go!:</b> draw until you hold 7 cards.','<b>Go Again:</b> play this as your last card, then take another turn.','<b>Just Say No:</b> cancel an action aimed at you, at any time. Another Just Say No cancels yours.'])],
+sheet('A third party guide written from the game itself. If your sheet says something else, follow your sheet and tell Claude.',[['https://www.geekyhobbies.com/monopoly-deal-no-mercy-rules/','Geeky Hobbies guide']])]}
 };
 </script>
 <script>{
@@ -288,7 +322,13 @@ const put=(k,o,ok)=>write(async()=>{const{id,...d}=o;await db.doc(k+'/'+id).set(
 const patch=(k,id,d,ok)=>write(async()=>{await db.doc(k+'/'+id).update(d);S[k][id]={...S[k][id],...d}},ok);
 const del=(k,id,ok)=>write(async()=>{await db.doc(k+'/'+id).delete();delete S[k][id]},ok);
 
+const face=(x,y,a,c,t,k=1)=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(${k})"><rect x="-42" y="-62" width="84" height="124" rx="11" fill="#fff"/><rect x="-35" y="-55" width="70" height="110" rx="7" fill="${c}"/><ellipse rx="27" ry="44" transform="rotate(28)" fill="#fff"/><g fill="${c}" stroke="${c}">${t}</g></g>`;
+const digit=n=>`<text y="17" text-anchor="middle" stroke="none" font-family="Gabarito,sans-serif" font-weight="800" font-size="48">${n}</text>`,TURN='<path d="M-15 8L6 -16M-6 -18H8V-4M15 -8L-6 16M6 18H-8V4" fill="none" stroke-width="7"/>';
 const art={
+uno:()=>`<rect width="300" height="400" fill="#1f5fae"/><circle cx="150" cy="330" r="190" fill="#2a70c4"/>${face(74,172,-24,'#d9362b',digit(4))}${face(124,152,-8,'#2b8a3e',TURN)}${face(178,152,8,'#e0a100',digit(7))}${face(230,172,24,'#1f5fae','<circle r="18" fill="none" stroke-width="7"/><path d="M-12 12L12 -12" stroke-width="7"/>')}`,
+unoflip:()=>`<rect width="300" height="400" fill="#5b3a9e"/><path d="M300 0V400H0Z" fill="#2b1a55"/>${face(98,186,-14,'#e0a100',digit(5),1.1)}<g transform="translate(206 186) rotate(14) scale(1.1)"><rect x="-42" y="-62" width="84" height="124" rx="11" fill="#10141f"/><rect x="-35" y="-55" width="70" height="110" rx="7" fill="#e0457b"/><ellipse rx="27" ry="44" transform="rotate(28)" fill="#10141f"/><g fill="#ff9dbd">${digit(5)}</g></g><path d="M112 98Q152 66 190 94M190 94l-17 1M190 94l-3-17" fill="none" stroke="#ffc53d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
+nomercy:()=>{const deed=(x,y,a,c)=>`<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-40" y="-56" width="80" height="112" rx="8" fill="#fff"/><rect x="-33" y="-49" width="66" height="30" rx="4" fill="${c}"/><path d="M-26 -4H26M-26 12H26M-26 28H10" stroke="#c9d6cc" stroke-width="7"/></g>`,chip=(x,y)=>`<circle cx="${x}" cy="${y}" r="20" fill="#d9362b"/><circle cx="${x}" cy="${y}" r="13" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/>`;
+ return`<rect width="300" height="400" fill="#1f6b3b"/><path d="M0 150L300 60V400H0Z" fill="#18552e"/>${deed(196,92,-12,'#1f5fae')}${deed(246,100,8,'#e8743b')}${chip(166,128)}${chip(214,134)}${chip(262,150)}`},
 jaipur:()=>{let o='<rect width="300" height="400" fill="#f39a2b"/><circle cx="222" cy="118" r="46" fill="#ffd45e"/>';
  const win=(x,y,w,h,c)=>`<path d="M${x} ${y+h}V${y+w/2}Q${x} ${y+w*.2} ${x+w/2} ${y}Q${x+w} ${y+w*.2} ${x+w} ${y+w/2}V${y+h}Z" fill="${c}"/>`;
  o+='<path d="M0 400V250H40V205H85V165H125V130H175V165H215V205H260V250H300V400Z" fill="#b01e52"/><path d="M175 400V130H125V165H85V205H40V250H0V400Z" fill="#d6336c"/>';
@@ -299,17 +339,22 @@ ssp:()=>`<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop stop-col
 
 function gameRow(g){const r=result(g),k=GAMES[g.game];
  const sc=g.players.map(p=>`${nm(p)} ${r.tot[p]}`).join(', ');
- return`<li>${btn('open','game-'+g.id,`<span class="mark ${g.game}"></span><span class="grow"><b>${r.win?nm(r.win)+' won':esc(k.name)}</b><span class="soft small">${r.win?esc(k.name)+', ':''}${sc}</span></span><span class="soft small">${r.win?day(g.at):'Continue'}</span>`,'row')}</li>`}
+ return`<li>${btn('open','game-'+g.id,`<span class="mark ${g.game}"></span><span class="grow"><b>${r.win?nm(r.win)+' won':esc(k.name)}</b><span class="soft small">${r.win?esc(k.name)+', ':''}${k.simple?g.players.map(nm).join(', '):sc}</span></span><span class="soft small">${r.win?day(g.at):'Continue'}</span>`,'row')}</li>`}
 const rows=a=>`<ul class="rows">${a.join('')}</ul>`,byDate=a=>a.sort((x,y)=>y.at-x.at);
 const people=(ids,a,sel)=>ids.map(p=>chip(a,p,av(p)+nm(p),sel.includes(p))).join('');
 const addBox=`<form class="add" data-f="addp"><input id="newp" data-k="newp" maxlength="24" autocomplete="off" placeholder="New player name" aria-label="New player name"><button>Add</button></form>`;
 
 const installed=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const many=(n,w)=>n+' '+w+(n===1?'':'s');
+// Page for a game with one winner and no points.
+function winPage(g){const w=result(g).win,cup=S.cups[g.cup];
+ return`<div class="board ${g.game}"><h1>${esc(GAMES[g.game].name)}</h1>${cup?`<p>${esc(cup.name)}</p>`:''}${g.players.map(p=>`<div class="pl">${av(p)}<b>${nm(p)}</b><span class="lbl">${w?(p===w?'Won':'Lost'):''}</span></div>`).join('')}${btn('open','rules-'+g.game,'Read the rules','link').replace('link"','link" style="color:#fff"')}</div>
+ ${w?`<div class="won" role="status">${nm(w)} wins</div>${btn('again',g.id,'Play again','main')}`:`<h2>Who won?</h2><div class="chips">${people(g.players,'setwin',[])}</div>`}
+ <details><summary>Game settings</summary>${w?`<div class="lab">Wrong winner? Pick the right one.</div><div class="chips">${people(g.players,'setwin',[w])}</div>`:''}<label for="gdate">Date played</label><input type="date" id="gdate" data-date="${esc(g.id)}" value="${iso(g.at)}">${danger('delgame',g.id,'Delete game')}</details>`}
 const V={
 play(){const g=byDate(list('games')),live=g.filter(x=>!result(x).win),done=g.filter(x=>result(x).win).slice(0,5);
- return`<h1>Board game scores</h1>${installed()?'':'<div class="empty" style="margin-bottom:16px"><h3>Add this to your Home Screen first</h3><p style="margin:6px 0 0">In Safari, tap Share, then Add to Home Screen. Open the new icon. The icon keeps its own scores, separate from Safari.</p></div>'}<div class="tiles">${Object.keys(GAMES).map(k=>`<button type="button" class="tile" data-a="new" data-v="${k}"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${art[k]()}</svg><span>${esc(GAMES[k].name)}</span><small>New game</small></button>`).join('')}</div><div class="how">${Object.keys(GAMES).map(k=>btn('open','rules-'+k,'How to play','','aria-label="How to play '+esc(GAMES[k].name)+'"')).join('')}</div>
- ${live.length?`<h2>In progress</h2>${rows(live.map(gameRow))}`:''}${done.length?`<h2>Latest results</h2>${rows(done.map(gameRow))}`:''}
+ return`<h1>Board game scores</h1>${installed()?'':'<div class="empty" style="margin-bottom:16px"><h3>Add this to your Home Screen first</h3><p style="margin:6px 0 0">In Safari, tap Share, then Add to Home Screen. Open the new icon. The icon keeps its own scores, separate from Safari.</p></div>'}${live.length?`<h2 style="margin-top:0">In progress</h2>${rows(live.map(gameRow))}<h2>Games</h2>`:''}<div class="tiles">${Object.keys(GAMES).map(k=>`<div><button type="button" class="tile" data-a="new" data-v="${k}"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art[k]()}</svg><span>${esc(GAMES[k].name)}</span><small>${GAMES[k].simple?'Add result':'New game'}</small></button>${btn('open','rules-'+k,'How to play','','aria-label="How to play '+esc(GAMES[k].name)+'"')}</div>`).join('')}</div>
+ ${done.length?`<h2>Latest results</h2>${rows(done.map(gameRow))}`:''}
  ${g.length?'':'<h2>No games yet</h2><p class="soft">Pick a game above. Add your players on the next screen.</p>'}<p style="margin:26px 0 0">${btn('open','settings','Settings','link')}</p>`},
 settings(){const c=['players','games'].map(k=>list(k).length),at=+localStorage.getItem(LS.saved);
  return`${btn('back',from.startsWith('game-')?from:'play',from.startsWith('game-')?'Back to game':'Back','link')}<h1>Settings</h1>
@@ -317,19 +362,20 @@ settings(){const c=['players','games'].map(k=>list(k).length),at=+localStorage.g
  <div class="chips">${btn('backup','','Save a backup')}<label class="ph" style="background:var(--bg);color:var(--ink);border:1.5px solid var(--line)">Bring in a backup<input type="file" id="imp" data-import="1"></label></div>${btn('pastebackup','','Paste a backup','link')}
  ${F.pb?'<textarea id="restore" data-restore="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the backup here" aria-label="Backup text"></textarea>':''}
  ${F.bk?`<div class="shot"><p role="status" style="margin:0 0 10px"><b>${esc(F.bk.at)}</b></p><div class="chips">${btn('copybackup','','Copy the backup')}<a class="ph" download="game-scores-${iso(Date.now())}.json" href="data:application/json;charset=utf-8,${encodeURIComponent(backupText())}">Download file</a></div>${F.bk.show?`<textarea readonly aria-label="Your backup">${esc(backupText())}</textarea>`:''}</div>`:''}
- <h2>Photo scoring</h2><p>You take the photo in the free DeepSeek app, then paste the reply here. DeepSeek gets the photo. This app never does.</p><p class="soft small">Your scores stay on this device. Nothing here costs money.</p><p class="soft small">Version 2</p>`},
+ <h2>Photo scoring</h2><p>You take the photo in the free DeepSeek app, then paste the reply here. DeepSeek gets the photo. This app never does. Jaipur and Sea Salt & Paper only.</p><p class="soft small">Your scores stay on this device. Nothing here costs money.</p><p class="soft small">Version 3</p>`},
 'new'(){const k=F.game||'jaipur',G=GAMES[k],cup=S.cups[F.cup],ids=cup?cup.players:active().map(p=>p.id);
  const cups=list('cups').filter(c=>(c.game==='any'||c.game===k)&&!cupResult(c,list('games')).win);
- return`${btn('back','play','Back','link')}<h1>New game</h1><div class="chips">${Object.keys(GAMES).map(x=>chip('kind',x,esc(GAMES[x].name),x===k)).join('')}</div>
+ return`${btn('back','play','Back','link')}<h1>${G.simple?'Add result':'New game'}</h1><div class="chips">${Object.keys(GAMES).map(x=>chip('kind',x,esc(GAMES[x].name),x===k)).join('')}</div>
  ${cups.length?`<label for="cupsel">Competition</label><select id="cupsel" data-k="cup"><option value="">None</option>${cups.map(c=>`<option value="${esc(c.id)}" ${c.id===F.cup?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`:''}
- <div class="lab">${k==='jaipur'?'Pick 2 players':'Pick 2 to 4 players'}</div><div class="chips">${people(ids,'pick',F.ps||[])}</div>${cup?'':addBox}
+ <div class="lab">${G.simple?'Who played? Pick 2 to '+G.max+'.':k==='jaipur'?'Pick 2 players':'Pick 2 to 4 players'}</div><div class="chips">${people(ids,'pick',F.ps||[])}</div>${cup?'':addBox}
  ${k==='ssp'&&(F.ps||[]).length>1?`<p class="soft" style="margin-top:14px">First to ${TARGET[F.ps.length]} points.</p>`:''}
- ${btn('start','','Start game','main',(F.ps||[]).length>=G.min&&F.ps.length<=G.max?'':'disabled')}`},
+ ${G.simple&&(F.ps||[]).length>=G.min?`<div class="lab">Who won?</div><div class="chips">${people(F.ps,'won',[F.w])}</div>`:''}
+ ${btn('start','',G.simple?'Save result':'Start game','main',G.simple&&!(F.ps||[]).includes(F.w)?'disabled':(F.ps||[]).length>=G.min&&F.ps.length<=G.max?'':'disabled')}`},
 rules(k){const R=RULES[k]||RULES[k='jaipur'];
  return`<div class="rules"><div class="board ${k}">${btn('back',from,from.startsWith('game-')?'Back to game':'Back','link').replace('link"','link" style="color:#fff"')}<h1>${esc(GAMES[k].name)} rules</h1><p style="margin:0">${R.lead}</p></div>
  <div class="jump">${R.parts.map(([i,t])=>btn('jump',i,t)).join('')}</div>${R.parts.map(([i,t,f])=>`<h2 id="r-${i}" tabindex="-1">${t}</h2>${f()}`).join('')}
- ${btn('open','rules-'+(k==='jaipur'?'ssp':'jaipur'),esc(GAMES[k==='jaipur'?'ssp':'jaipur'].name)+' rules','main')}</div>`},
-game(id){const g=S.games[id];if(!g)return`<h1>Game not found</h1>${btn('back','play','Back to Play')}`;
+ <h2>Other games</h2><div class="chips">${Object.keys(GAMES).filter(x=>x!==k).map(x=>btn('open','rules-'+x,esc(GAMES[x].name))).join('')}</div></div>`},
+game(id){const g=S.games[id];if(!g)return`<h1>Game not found</h1>${btn('back','play','Back to Play')}`;if(GAMES[g.game].simple)return winPage(g);
  const r=result(g),J=g.game==='jaipur',T=TARGET[g.players.length],cup=S.cups[g.cup],edit=F.rid&&g.rounds.some(x=>x.id===F.rid);
  return`<div class="board ${g.game}"><h1>${esc(GAMES[g.game].name)}</h1>${cup?`<p>${esc(cup.name)}</p>`:''}
  ${g.players.map(p=>`<div class="pl">${av(p)}<b>${nm(p)}</b>${J?`<span class="seals" role="img" aria-label="${r.tot[p]} of 2 seals">${[0,1].map(i=>`<i class="${i<r.tot[p]?'on':''}"></i>`).join('')}</span>`:`<span class="num">${r.tot[p]}</span><span class="bar"><i style="width:${Math.min(100,100*r.tot[p]/T)}%"></i></span>`}</div>`).join('')}
@@ -347,7 +393,7 @@ player(id){const p=S.players[id];if(!p)return`<h1>Player not found</h1>${btn('ba
  fin.forEach(g=>{const w=result(g).win;g.players.forEach(o=>{if(o===id)return;opp[o]??=[0,0];if(w===id)opp[o][0]++;else if(w===o)opp[o][1]++})});
  const best=(k,f)=>Math.max(-1,...fin.filter(g=>g.game===k).map(f)),bj=best('jaipur',g=>Math.max(...result(g).rounds.map(r=>r.pts[id]))),bs=best('ssp',g=>result(g).tot[id]);
  const cw=list('cups').filter(c=>cupResult(c,G).win===id).length;
- return`${btn('back','standings','Back','link')}<h1>${nm(id)}</h1><div class="stats"><div><b>${a.wins}</b>Wins</div><div><b>${a.played}</b>Played</div><div><b>${a.pct}%</b>Won</div><div><b>${me('jaipur').wins}</b>Jaipur wins</div><div><b>${me('ssp').wins}</b>Sea Salt wins</div><div><b>${cw}</b>Competitions won</div></div>
+ return`${btn('back','standings','Back','link')}<h1>${nm(id)}</h1><div class="stats"><div><b>${a.wins}</b>Wins</div><div><b>${a.played}</b>Played</div><div><b>${a.pct}%</b>Won</div></div>${cw?`<p>${many(cw,'competition')} won.</p>`:''}${a.played?`<h2>By game</h2>${rows(Object.keys(GAMES).map(k=>[k,me(k)]).filter(([,m])=>m.played).map(([k,m])=>`<li><div class="row"><span class="mark ${k}"></span><span class="grow"><b>${esc(GAMES[k].name)}</b><span class="soft small">${m.played} played, ${m.pct}% won</span></span><span class="num" aria-label="${many(m.wins,'win')}">${m.wins}</span></div></li>`))}<p></p>`:''}
  ${bj>=0?`<p>Best Jaipur round: <b>${bj} rupees</b></p>`:''}${bs>=0?`<p>Best Sea Salt & Paper total: <b>${bs} points</b></p>`:''}
  ${Object.keys(opp).length?`<h2>Head to head</h2>${rows(Object.entries(opp).map(([o,[w,l]])=>`<li><div class="row">${av(o)}<span class="grow"><b>${nm(o)}</b><span class="soft small">${nm(id)} : ${nm(o)}</span></span><span class="num">${w} : ${l}</span></div></li>`))}`:''}
  <form data-f="rename" data-v="${esc(id)}"><label for="ren">Name</label><div class="add" style="margin:0"><input id="ren" data-k="ren" maxlength="24" autocomplete="off" value="${esc(F.ren??p.name)}"><button>Save</button></div></form>
@@ -357,7 +403,7 @@ cups(){const G=list('games'),c=list('cups').sort((a,b)=>b.at-a.at);
  return`<li>${btn('open','cup-'+x.id,`<span class="grow"><b>${esc(x.name)}</b><span class="soft small">${r.win?nm(r.win)+' won':r.n?`${l.map(nm).join(' and ')} ${l.length>1?'lead':'leads'} with ${top}`:'No games yet'}</span></span><span class="soft small">${r.n} played</span>`,'row')}</li>`})):'<div class="empty"><h3>No competitions yet</h3><p style="margin:6px 0 0">Race to a number of wins, or play a set number of games.</p></div>'}${btn('newcup','','New competition','main')}`},
 newcup(){const c=F.c||={game:'any',format:'first',n:'5',ps:[]};
  return`${btn('back','cups','Back','link')}<h1>New competition</h1><label for="cname">Name</label><input id="cname" data-k="cname" maxlength="40" autocomplete="off" value="${esc(F.cname)}">
- <div class="lab">Game</div><div class="chips">${[['any','Both games'],['jaipur','Jaipur'],['ssp','Sea Salt & Paper']].map(([v,t])=>chip('cgame',v,esc(t),c.game===v)).join('')}</div>
+ <div class="lab">Game</div><div class="chips">${[['any','All games'],...Object.entries(GAMES).map(([k,g])=>[k,g.name])].map(([v,t])=>chip('cgame',v,esc(t),c.game===v)).join('')}</div>
  <div class="lab">How to win</div><div class="chips">${chip('cfmt','first','First to a number of wins',c.format==='first')}${chip('cfmt','count','Most wins after set games',c.format==='count')}</div>
  <label for="cn">${c.format==='first'?'Wins needed':'Number of games'}</label><input id="cn" data-k="cn" inputmode="numeric" maxlength="3" value="${esc(F.cn??'5')}">
  ${c.format==='count'?'<p class="soft small" style="margin-top:6px">A tie at the end needs one more game, until one player leads.</p>':''}
@@ -366,13 +412,13 @@ cup(id){const c=S.cups[id];if(!c)return`<h1>Competition not found</h1>${btn('bac
  const G=list('games'),r=cupResult(c,G),gs=byDate(G.filter(g=>g.cup===id)),mx=c.format==='first'?c.n:Math.max(1,...Object.values(r.wins));
  return`<div class="board ssp">${btn('back','cups','Back','link').replace('link"','link" style="color:#fff"')}<h1>${esc(c.name)}</h1>
  ${[...c.players].sort((a,b)=>r.wins[b]-r.wins[a]).map(p=>`<div class="pl">${av(p)}<span><b>${nm(p)}</b><br><span class="small">${r.played[p]} played</span></span><span class="num">${r.wins[p]}</span><span class="bar"><i style="width:${Math.min(100,100*r.wins[p]/mx)}%"></i></span></div>`).join('')}
- <p class="small" style="margin:8px 0 0">${c.format==='first'?`First to ${c.n} ${c.n===1?'win':'wins'}.`:`Most wins after ${c.n} ${c.n===1?'game':'games'}. ${r.n} played.`} ${c.game==='any'?'Both games count.':esc(GAMES[c.game].name)+' only.'}</p></div>
+ <p class="small" style="margin:8px 0 0">${c.format==='first'?`First to ${c.n} ${c.n===1?'win':'wins'}.`:`Most wins after ${c.n} ${c.n===1?'game':'games'}. ${r.n} played.`} ${c.game==='any'?'All games count.':esc(GAMES[c.game].name)+' only.'}</p></div>
  ${r.win?`<div class="won">${nm(r.win)} wins the competition</div>`:btn('cupgame',id,!r.win&&c.format==='count'&&r.n>=c.n?'Play a decider':'New game in this competition','main')}
  ${gs.length?`<h2>Games</h2>${rows(gs.map(gameRow))}`:''}<p></p>${danger('delcup',id,'Delete competition')}<p class="soft small">Its games stay in your history.</p>`},
 history(){const g=byDate(list('games').filter(x=>(kind==='all'||x.game===kind)&&result(x).win)),n=F.more||50;
  return`<h1>History</h1>${kinds()}<div style="height:14px"></div>${g.length?rows(g.slice(0,n).map(gameRow))+(g.length>n?btn('more','','Show more','main'):''):'<div class="empty"><h3>No finished games</h3><p style="margin:6px 0 0">Finished games appear here.</p></div>'}`}
 };
-const kinds=()=>`<div class="chips">${[['all','All'],['jaipur','Jaipur'],['ssp','Sea Salt & Paper']].map(([v,t])=>chip('filter',v,esc(t),kind===v)).join('')}</div>`;
+const kinds=()=>`<div class="chips">${[['all','All'],...Object.entries(GAMES).map(([k,g])=>[k,g.name])].map(([v,t])=>chip('filter',v,esc(t),kind===v)).join('')}</div>`;
 const rTitle=(g,x,c)=>g.game==='jaipur'?(c.win?nm(c.win)+' takes the seal':'Tied'):x.end==='empty'?'Deck ran out':x.end==='mermaid'?nm(x.by)+' placed 4 mermaids':x.end==='stop'?nm(x.by)+' said STOP':`${nm(x.by)} ${c.bet?'won':'lost'} LAST CHANCE`;
 const inp=(k,p,l)=>`<input id="${k}-${p}" data-r="${k}" data-p="${esc(p)}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${l} for ${nm(p)}" value="${esc(F.r[k]?.[p])}">`;
 function jForm(g){F.r||={tok:{},bt:{},gt:{},camel:null};
@@ -481,7 +527,9 @@ const A={
  new:v=>{F={game:v,ps:[]};go('new')},
  kind:v=>{F.game=v;F.ps=(F.ps||[]).slice(0,GAMES[v].max);if(S.cups[F.cup]&&!['any',v].includes(S.cups[F.cup].game))F.cup='';paint()},
  pick:v=>{F.ps=tog(F.ps||[],v,GAMES[F.game||'jaipur'].max);paint()},
- start:async()=>{const id=uid();if(await put('games',{id,game:F.game||'jaipur',players:F.ps,rounds:[],cup:F.cup||null,at:Date.now()}))go('game-'+id)},
+ won:v=>{F.w=v;paint()},
+ setwin:async v=>{const g=curGame();if(g&&g.players.includes(v)&&await patch('games',g.id,{rounds:[{id:g.rounds[0]?.id||uid(),by:v}]},'Result saved.'))paint()},
+ start:async()=>{const id=uid(),k=F.game||'jaipur';if(await put('games',{id,game:k,players:F.ps,rounds:GAMES[k].simple?[{id:uid(),by:F.w}]:[],cup:F.cup||null,at:Date.now()}))go('game-'+id)},
  again:v=>{const g=S.games[v],c=S.cups[g.cup];F={game:g.game,ps:[...g.players],cup:c&&!cupResult(c,list('games')).win?g.cup:''};go('new')},
  camel:v=>{F.r.camel=v;paint()},rpick:v=>{F.r.pick=v;paint()},end:v=>{F.r.end=v;paint()},by:v=>{F.r.by=v;paint()},
  gpick:async v=>{const g=curGame();if(await patch('games',g.id,{pick:v}))paint()},
@@ -520,7 +568,7 @@ const A={
  savecup:async()=>{const c=F.c,n=N(F.cn??'5'),name=(F.cname||'').trim();
   const m=!name?'Enter a name.':!n?'Enter a number from 1 to 999.':c.ps.length<2?'Pick 2 players or more.':'';if(m){$('msg').textContent=m;return}
   const id=uid();if(await put('cups',{id,name,game:c.game,format:c.format,n,players:c.ps,at:Date.now()}))go('cup-'+id)},
- cupgame:v=>{const c=S.cups[v],k=c.game==='any'?(c.players.length>2?'ssp':'jaipur'):c.game;F={game:k,cup:v,ps:c.players.length<=GAMES[k].max?[...c.players]:[]};go('new')},
+ cupgame:v=>{const c=S.cups[v],k=c.game==='any'?(c.players.length>4?'uno':c.players.length>2?'ssp':'jaipur'):c.game;F={game:k,cup:v,ps:c.players.length<=GAMES[k].max?[...c.players]:[]};go('new')},
  delcup:async v=>{if(!sure('delcup'+v))return;if(await del('cups',v,'Competition deleted.'))go('cups')}
 };
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||busy)return;const k=b.dataset.a+b.dataset.v;if(armed&&armed!==k)armed=null;await A[b.dataset.a](b.dataset.v);keep()});
