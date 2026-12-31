@@ -37,7 +37,7 @@ label,.lab{display:block;font-weight:600;margin:16px 0 6px}
 .row .grow{flex:1}.row b{font-weight:700}.row .grow span{display:block;overflow-wrap:anywhere}
 .num{font:700 24px/1 Gabarito,sans-serif;font-variant-numeric:tabular-nums}
 .av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 16px/1 Gabarito,sans-serif}
-.mark{flex:none;width:12px;height:36px;border-radius:6px}.jaipur{background:var(--j)}.ssp{background:var(--s)}.uno{background:#1f5fae}.unoflip{background:#5b3a9e}.nomercy{background:#1f6b3b}
+.mark{flex:none;width:12px;height:36px;border-radius:6px}.jaipur{background:var(--j)}.ssp{background:var(--s)}.uno{background:#1f5fae}.unoflip{background:#5b3a9e}.nomercy{background:#1f6b3b}.dnup{background:#a3470b}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);background:var(--bg);padding:6px 14px;max-width:100%;overflow-wrap:anywhere}
 .chips [aria-pressed=true]{background:var(--go);color:var(--goink);border-color:var(--go)}
@@ -131,7 +131,8 @@ window.claude={merge,use:async n=>n==='db'?db:null,
 // Pure rules. No page access here.
 const GAMES={jaipur:{name:'Jaipur',min:2,max:2},ssp:{name:'Sea Salt & Paper',min:2,max:4},
  // simple: one winner, no points. The game holds one round with the winner in "by".
- uno:{name:'UNO',min:2,max:10,simple:1},unoflip:{name:'UNO Flip',min:2,max:10,simple:1},nomercy:{name:'Monopoly Deal No Mercy',min:2,max:5,simple:1}};
+ uno:{name:'UNO',min:2,max:10,simple:1},unoflip:{name:'UNO Flip',min:2,max:10,simple:1},nomercy:{name:'Monopoly Deal No Mercy',min:2,max:5,simple:1},
+ dnup:{name:'Dnup',min:2,max:5}};
 const TARGET={2:40,3:35,4:30};
 const N=v=>/^\d{1,3}$/.test(String(v??'').trim())?+v:null;
 // Jaipur round: tok = rupees without the camel token. Ties: bonus tokens, then goods tokens, then a manual pick.
@@ -152,7 +153,19 @@ function sspRound(r,ps){
   else ps.forEach(p=>pts[p]=r.end==='stop'?c(p):0);
   return{pts,bet};
 }
+// Dnup. 3 to 5 players: first out takes 2 letters, second out takes 1, and 4 letters win at once. 2 players: first out wins the round, and 2 rounds win.
+const dnupGoal=n=>n===2?2:4;
+function dnupResult(g){
+  const ps=g.players,duo=ps.length===2,goal=dnupGoal(ps.length),tot={},rounds=[];let win=null;ps.forEach(p=>tot[p]=0);
+  for(const x of g.rounds||[]){const pts={};ps.forEach(p=>pts[p]=0);rounds.push({pts});if(win)continue;
+    const add=(p,n)=>{if(win||!ps.includes(p))return;pts[p]+=n;tot[p]+=n;if(tot[p]>=goal)win=p};
+    add(x.first,duo?1:2);if(!duo&&x.second!==x.first)add(x.second,1)}
+  return{tot,win,need:false,rounds};
+}
+// The round ends early when the first player out reaches the goal, so nobody is second.
+const dnupSecond=(g,r)=>{if(g.players.length===2)return false;const i=g.rounds.findIndex(x=>x.id===r.id),before=i<0?g.rounds:g.rounds.slice(0,i);return!!r.first&&dnupResult({...g,rounds:before}).tot[r.first]+2<4};
 function result(g){
+  if(g.game==='dnup')return dnupResult(g);
   const ps=g.players,tot={};ps.forEach(p=>tot[p]=0);let win=null,need=false;const rounds=[];
   if(GAMES[g.game].simple){const by=g.rounds?.[0]?.by;if(ps.includes(by)){win=by;tot[by]=1}return{tot,win,need,rounds}}
   for(const r of g.rounds||[]){
@@ -292,7 +305,16 @@ nomercy:{lead:'Collect 3 complete property sets in 3 different colors. The first
 ['rent','Rent',()=>li(['<b>Rent:</b> pick a color you own. Every other player pays you the rent shown for the number of cards you have.','<b>Double Rent:</b> the same, times 2.','<b>Shack:</b> adds 5 million to the rent of one set, before doubling. 1 per set.'])],
 ['steal','Action cards that take things',()=>li(['<b>Deal Breaker:</b> steal a complete set.','<b>Super Sly Deal:</b> pick a color. Take every property of this color from everyone, even from complete sets. Matching wilds come too.','<b>Market Crash:</b> take 1 property from each player.','<b>Heist:</b> take 1 card from each player’s Bank.','<b>Yoink!:</b> one player owes you 10 million.','<b>Unfair Trade:</b> swap your whole Bank with another player’s. You need 1 card or more in yours.','<b>Tough Luck:</b> name property, money or action. Take all cards of that type from one player’s hand.','<b>Forced Debt:</b> take a debt chip from a player.','<b>Tax Collector:</b> a player keeps 1 Bank card and gives the rest to other players.','<b>Repossession:</b> a player keeps 1 property and gives the rest to other players.'])],
 ['help','Action cards that help you',()=>li(['<b>Pass Go, Go, Go!:</b> draw until you hold 7 cards.','<b>Go Again:</b> play this as your last card, then take another turn.','<b>Just Say No:</b> cancel an action aimed at you, at any time. Another Just Say No cancels yours.'])],
-sheet('A third party guide written from the game itself. If your sheet says something else, follow your sheet and tell Claude.',[['https://www.geekyhobbies.com/monopoly-deal-no-mercy-rules/','Geeky Hobbies guide']])]}
+sheet('A third party guide written from the game itself. If your sheet says something else, follow your sheet and tell Claude.',[['https://www.geekyhobbies.com/monopoly-deal-no-mercy-rules/','Geeky Hobbies guide']])]},
+dnup:{lead:'Every card has 2 numbers, one at each end. Get rid of all your cards first.',parts:[
+['quick','Quick version',()=>li(['Clear away the set you played last turn.','Then do 1 thing: <b>play a set, add 1 card, take a set, or rotate your hand</b>.','A higher set of the same size sends the lower set back to its owner.','Cards you pick up from the table always turn upside down.','First out takes 2 letters. Second out takes 1. <b>4 letters win.</b>'])],
+['setup','Setup',()=>`<p>Each card shows a small dice symbol. Take cards out for fewer players.</p>${lines([line(tag('5','#a3470b'),'5 players','Use all 40 cards.'),line(tag('4','#a3470b'),'4 players','Take out the cards with a 5 on the dice.'),line(tag('3','#a3470b'),'3 players','Take out the 4s and 5s.'),line(tag('2','#a3470b'),'2 players','Take out the 3s, 4s and 5s. See the 2 player rules below.')])}${ol(['Shuffle and deal out all the cards.','Pick up your cards without turning any around.','Move cards around in your hand as you like. Never rotate single cards.','The player with the 1/5 card marked with a star starts. Play goes clockwise.'])}`],
+['turn','Your turn',()=>`${ol(['Discard any set still in front of you from your last turn.','Do exactly 1 of the 4 actions.'])}<p>A <b>set</b> is 1 or more cards with the same number at the top. Its size is the number of cards.</p>`],
+['actions','The 4 actions',()=>lines([line(tag('A','#c2255c'),'Play a set','Put a set in front of you. If someone has a set of the same size, yours needs a higher number. Their set goes back to their hand, upside down. You do not have to play every matching card.'),line(tag('B','#1f5fae'),'Add 1 card','Add 1 card with the same number to an opponent’s set. If the bigger set now matches the size of another set, it must have the higher number. The lower set goes back to its owner, upside down.'),line(tag('C','#a34a00'),'Take a set','Take an opponent’s set into your hand, upside down.'),line(tag('D','#2b7a2f'),'Rotate your hand','Turn your whole hand upside down.')])],
+['score','End of a round',()=>`${li(['The first player with no cards left takes 2 letter tokens and stops playing this round.','Their last set stays on the table until their next turn comes round. If a higher set beats it, discard it.','The second player with no cards left takes 1 letter token. The round ends at once.'])}<p><b>4 letters or more win the game at once.</b> Nobody there yet? Shuffle all the cards in use and deal again.</p>`],
+['duo','2 players',()=>li(['Each player has 2 play areas. Take 2 turns in a row, 1 for each area.','On each turn, discard the set in that area. Then do 1 action.','Your sets also compete with your own other set.','The player with the star card starts with only 1 turn, in their area 2, on their left.','The first player with no cards left wins the round. <b>2 rounds win the game.</b>'])],
+['miss','Easy to forget',()=>li(['Only sets of the same size compete. A pair does not beat a single card.','An equal number is not enough. You need a higher one.','You add a card to an opponent’s set, not your own.'])],
+sheet('The official rule sheet from the Dnup site.',[['https://www.dnup.game/rules/rules_full/rules_en.pdf','Dnup rules']])]}
 };
 </script>
 <script>{
@@ -328,7 +350,9 @@ const art={
 uno:()=>`<rect width="300" height="400" fill="#1f5fae"/><circle cx="150" cy="330" r="190" fill="#2a70c4"/>${face(74,172,-24,'#d9362b',digit(4))}${face(124,152,-8,'#2b8a3e',TURN)}${face(178,152,8,'#e0a100',digit(7))}${face(230,172,24,'#1f5fae','<circle r="18" fill="none" stroke-width="7"/><path d="M-12 12L12 -12" stroke-width="7"/>')}`,
 unoflip:()=>`<rect width="300" height="400" fill="#5b3a9e"/><path d="M300 0V400H0Z" fill="#2b1a55"/>${face(98,186,-14,'#e0a100',digit(5),1.1)}<g transform="translate(206 186) rotate(14) scale(1.1)"><rect x="-42" y="-62" width="84" height="124" rx="11" fill="#10141f"/><rect x="-35" y="-55" width="70" height="110" rx="7" fill="#e0457b"/><ellipse rx="27" ry="44" transform="rotate(28)" fill="#10141f"/><g fill="#ff9dbd">${digit(5)}</g></g><path d="M112 98Q152 66 190 94M190 94l-17 1M190 94l-3-17" fill="none" stroke="#ffc53d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
 nomercy:()=>{const deed=(x,y,a,c)=>`<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-40" y="-56" width="80" height="112" rx="8" fill="#fff"/><rect x="-33" y="-49" width="66" height="30" rx="4" fill="${c}"/><path d="M-26 -4H26M-26 12H26M-26 28H10" stroke="#c9d6cc" stroke-width="7"/></g>`,chip=(x,y)=>`<circle cx="${x}" cy="${y}" r="20" fill="#d9362b"/><circle cx="${x}" cy="${y}" r="13" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="6 5"/>`;
- return`<rect width="300" height="400" fill="#1f6b3b"/><path d="M0 150L300 60V400H0Z" fill="#18552e"/>${deed(196,92,-12,'#1f5fae')}${deed(246,100,8,'#e8743b')}${chip(166,128)}${chip(214,134)}${chip(262,150)}`},
+ return`<rect width="300" height="400" fill="#1f6b3b"/><path d="M0 150L300 60V400H0Z" fill="#18552e"/>${deed(206,206,-10,'#1f5fae')}${deed(256,212,9,'#e8743b')}${chip(186,262)}${chip(232,272)}${chip(276,262)}`},
+dnup:()=>{const c=(x,a,top,low,A,B)=>`<g transform="translate(${x} 178) rotate(${a})"><rect x="-46" y="-66" width="92" height="132" rx="12" fill="#fff"/><path d="M-38 -58H38L-38 58Z" fill="${A}"/><path d="M38 -58V58H-38Z" fill="${B}"/><g fill="#fff" font-family="Gabarito,sans-serif" font-weight="800" font-size="46" text-anchor="middle"><text x="-17" y="-14">${top}</text><text x="-17" y="-14" transform="rotate(180)">${low}</text></g></g>`;
+ return`<rect width="300" height="400" fill="#a3470b"/><circle cx="150" cy="190" r="128" fill="#bb5a1a"/>${c(98,-10,7,2,'#0b6b7a','#c2255c')}${c(204,10,3,8,'#4b45b8','#2b7a2f')}<path d="M118 92Q150 66 184 88M184 88l-16 3M184 88l-5-16" fill="none" stroke="#ffc53d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`},
 jaipur:()=>{let o='<rect width="300" height="400" fill="#f39a2b"/><circle cx="222" cy="118" r="46" fill="#ffd45e"/>';
  const win=(x,y,w,h,c)=>`<path d="M${x} ${y+h}V${y+w/2}Q${x} ${y+w*.2} ${x+w/2} ${y}Q${x+w} ${y+w*.2} ${x+w} ${y+w/2}V${y+h}Z" fill="${c}"/>`;
  o+='<path d="M0 400V250H40V205H85V165H125V130H175V165H215V205H260V250H300V400Z" fill="#b01e52"/><path d="M175 400V130H125V165H85V205H40V250H0V400Z" fill="#d6336c"/>';
@@ -362,27 +386,28 @@ settings(){const c=['players','games'].map(k=>list(k).length),at=+localStorage.g
  <div class="chips">${btn('backup','','Save a backup')}<label class="ph" style="background:var(--bg);color:var(--ink);border:1.5px solid var(--line)">Bring in a backup<input type="file" id="imp" data-import="1"></label></div>${btn('pastebackup','','Paste a backup','link')}
  ${F.pb?'<textarea id="restore" data-restore="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the backup here" aria-label="Backup text"></textarea>':''}
  ${F.bk?`<div class="shot"><p role="status" style="margin:0 0 10px"><b>${esc(F.bk.at)}</b></p><div class="chips">${btn('copybackup','','Copy the backup')}<a class="ph" download="game-scores-${iso(Date.now())}.json" href="data:application/json;charset=utf-8,${encodeURIComponent(backupText())}">Download file</a></div>${F.bk.show?`<textarea readonly aria-label="Your backup">${esc(backupText())}</textarea>`:''}</div>`:''}
- <h2>Photo scoring</h2><p>You take the photo in the free DeepSeek app, then paste the reply here. DeepSeek gets the photo. This app never does. Jaipur and Sea Salt & Paper only.</p><p class="soft small">Your scores stay on this device. Nothing here costs money.</p><p class="soft small">Version 3</p>`},
+ <h2>Photo scoring</h2><p>You take the photo in the free DeepSeek app, then paste the reply here. DeepSeek gets the photo. This app never does. Jaipur and Sea Salt & Paper only.</p><p class="soft small">Your scores stay on this device. Nothing here costs money.</p><p class="soft small">Version 4</p>`},
 'new'(){const k=F.game||'jaipur',G=GAMES[k],cup=S.cups[F.cup],ids=cup?cup.players:active().map(p=>p.id);
  const cups=list('cups').filter(c=>(c.game==='any'||c.game===k)&&!cupResult(c,list('games')).win);
  return`${btn('back','play','Back','link')}<h1>${G.simple?'Add result':'New game'}</h1><div class="chips">${Object.keys(GAMES).map(x=>chip('kind',x,esc(GAMES[x].name),x===k)).join('')}</div>
  ${cups.length?`<label for="cupsel">Competition</label><select id="cupsel" data-k="cup"><option value="">None</option>${cups.map(c=>`<option value="${esc(c.id)}" ${c.id===F.cup?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`:''}
- <div class="lab">${G.simple?'Who played? Pick 2 to '+G.max+'.':k==='jaipur'?'Pick 2 players':'Pick 2 to 4 players'}</div><div class="chips">${people(ids,'pick',F.ps||[])}</div>${cup?'':addBox}
+ <div class="lab">${G.simple?'Who played? Pick 2 to '+G.max+'.':k==='jaipur'?'Pick 2 players':'Pick 2 to '+G.max+' players'}</div><div class="chips">${people(ids,'pick',F.ps||[])}</div>${cup?'':addBox}
  ${k==='ssp'&&(F.ps||[]).length>1?`<p class="soft" style="margin-top:14px">First to ${TARGET[F.ps.length]} points.</p>`:''}
  ${G.simple&&(F.ps||[]).length>=G.min?`<div class="lab">Who won?</div><div class="chips">${people(F.ps,'won',[F.w])}</div>`:''}
+ ${k==='dnup'&&(F.ps||[]).length>1?`<p class="soft" style="margin-top:14px">First to ${F.ps.length===2?'2 rounds':'4 letters'}.</p>`:''}
  ${btn('start','',G.simple?'Save result':'Start game','main',G.simple&&!(F.ps||[]).includes(F.w)?'disabled':(F.ps||[]).length>=G.min&&F.ps.length<=G.max?'':'disabled')}`},
 rules(k){const R=RULES[k]||RULES[k='jaipur'];
  return`<div class="rules"><div class="board ${k}">${btn('back',from,from.startsWith('game-')?'Back to game':'Back','link').replace('link"','link" style="color:#fff"')}<h1>${esc(GAMES[k].name)} rules</h1><p style="margin:0">${R.lead}</p></div>
  <div class="jump">${R.parts.map(([i,t])=>btn('jump',i,t)).join('')}</div>${R.parts.map(([i,t,f])=>`<h2 id="r-${i}" tabindex="-1">${t}</h2>${f()}`).join('')}
  <h2>Other games</h2><div class="chips">${Object.keys(GAMES).filter(x=>x!==k).map(x=>btn('open','rules-'+x,esc(GAMES[x].name))).join('')}</div></div>`},
 game(id){const g=S.games[id];if(!g)return`<h1>Game not found</h1>${btn('back','play','Back to Play')}`;if(GAMES[g.game].simple)return winPage(g);
- const r=result(g),J=g.game==='jaipur',T=TARGET[g.players.length],cup=S.cups[g.cup],edit=F.rid&&g.rounds.some(x=>x.id===F.rid);
+ const r=result(g),J=g.game==='jaipur',D=g.game==='dnup',duo=g.players.length===2,T=D?dnupGoal(g.players.length):TARGET[g.players.length],cup=S.cups[g.cup],edit=F.rid&&g.rounds.some(x=>x.id===F.rid);
  return`<div class="board ${g.game}"><h1>${esc(GAMES[g.game].name)}</h1>${cup?`<p>${esc(cup.name)}</p>`:''}
  ${g.players.map(p=>`<div class="pl">${av(p)}<b>${nm(p)}</b>${J?`<span class="seals" role="img" aria-label="${r.tot[p]} of 2 seals">${[0,1].map(i=>`<i class="${i<r.tot[p]?'on':''}"></i>`).join('')}</span>`:`<span class="num">${r.tot[p]}</span><span class="bar"><i style="width:${Math.min(100,100*r.tot[p]/T)}%"></i></span>`}</div>`).join('')}
- <p class="small" style="margin:8px 0 0">${J?'2 Seals of Excellence win the game.':`${T} points end the game. 4 mermaids win at once.`}</p>${btn('open','rules-'+g.game,'Read the rules','link').replace('link"','link" style="color:#fff"')}</div>
+ <p class="small" style="margin:8px 0 0">${J?'2 Seals of Excellence win the game.':D?(duo?'2 rounds win the game.':'4 letter tokens win at once. First out takes 2, second out takes 1.'):`${T} points end the game. 4 mermaids win at once.`}</p>${btn('open','rules-'+g.game,'Read the rules','link').replace('link"','link" style="color:#fff"')}</div>
  ${r.win?`<div class="won" role="status">${nm(r.win)} wins</div>`:''}
  ${r.need?`<h2>Total and last round are tied</h2><p>Pick the winner.</p><div class="chips">${people(r.need,'gpick',[])}</div>`:''}
- ${(!r.win&&!r.need)||edit?`<h2>${edit?'Edit round '+(g.rounds.findIndex(x=>x.id===F.rid)+1):'Round '+(g.rounds.length+1)}</h2>${photoBox(g)}${J?jForm(g):sForm(g)}<p class="msg" id="msg" role="status"></p>${btn('saveround',id,edit?'Save changes':'Save round','main')}${edit?btn('canceledit','','Cancel','link'):''}`:''}
+ ${(!r.win&&!r.need)||edit?`<h2>${edit?'Edit round '+(g.rounds.findIndex(x=>x.id===F.rid)+1):'Round '+(g.rounds.length+1)}</h2>${D?dForm(g):photoBox(g)+(J?jForm(g):sForm(g))}<p class="msg" id="msg" role="status"></p>${btn('saveround',id,edit?'Save changes':'Save round','main')}${edit?btn('canceledit','','Cancel','link'):''}`:''}
  ${r.win&&!edit?btn('again',id,'Play again','main'):''}
  ${g.rounds.length?`<h2>Rounds</h2>${rows(g.rounds.map((x,i)=>`<li>${btn('editround',x.id,`<span class="num">${i+1}</span><span class="grow"><b>${rTitle(g,x,r.rounds[i])}</b><span class="soft small">${g.players.map(p=>nm(p)+' '+r.rounds[i].pts[p]).join(', ')}</span></span><span class="soft small">Edit</span>`,'row')}</li>`))}`:''}
  <details><summary>Game settings</summary><label for="gdate">Date played</label><input type="date" id="gdate" data-date="${esc(id)}" value="${iso(g.at)}">${danger('delgame',id,'Delete game')}</details>`},
@@ -419,13 +444,15 @@ history(){const g=byDate(list('games').filter(x=>(kind==='all'||x.game===kind)&&
  return`<h1>History</h1>${kinds()}<div style="height:14px"></div>${g.length?rows(g.slice(0,n).map(gameRow))+(g.length>n?btn('more','','Show more','main'):''):'<div class="empty"><h3>No finished games</h3><p style="margin:6px 0 0">Finished games appear here.</p></div>'}`}
 };
 const kinds=()=>`<div class="chips">${[['all','All'],...Object.entries(GAMES).map(([k,g])=>[k,g.name])].map(([v,t])=>chip('filter',v,esc(t),kind===v)).join('')}</div>`;
-const rTitle=(g,x,c)=>g.game==='jaipur'?(c.win?nm(c.win)+' takes the seal':'Tied'):x.end==='empty'?'Deck ran out':x.end==='mermaid'?nm(x.by)+' placed 4 mermaids':x.end==='stop'?nm(x.by)+' said STOP':`${nm(x.by)} ${c.bet?'won':'lost'} LAST CHANCE`;
+const rTitle=(g,x,c)=>g.game==='dnup'?nm(x.first)+(g.players.length===2?' won the round':' out first'):g.game==='jaipur'?(c.win?nm(c.win)+' takes the seal':'Tied'):x.end==='empty'?'Deck ran out':x.end==='mermaid'?nm(x.by)+' placed 4 mermaids':x.end==='stop'?nm(x.by)+' said STOP':`${nm(x.by)} ${c.bet?'won':'lost'} LAST CHANCE`;
 const inp=(k,p,l)=>`<input id="${k}-${p}" data-r="${k}" data-p="${esc(p)}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="${l} for ${nm(p)}" value="${esc(F.r[k]?.[p])}">`;
 function jForm(g){F.r||={tok:{},bt:{},gt:{},camel:null};
  return`<div class="ent hd"><span></span><span>Rupees, no camel token</span><span class="r">Total</span></div>${g.players.map(p=>`<div class="ent"><span class="who">${nm(p)}</span>${inp('tok',p,'Rupees without the camel token')}<output id="o-${p}"></output></div>`).join('')}
  <div class="lab">Most camels (camel token, 5 rupees)</div><div class="chips">${g.players.map(p=>chip('camel',p,av(p)+nm(p),F.r.camel===p)).join('')}${chip('camel','','Equal',F.r.camel==='')}</div>
  <div id="tie1" hidden><h3 style="margin-top:20px">Tied. Count tokens.</h3><div class="ent tie hd"><span></span><span>Bonus tokens</span><span>Goods tokens</span></div>${g.players.map(p=>`<div class="ent tie"><span class="who">${nm(p)}</span>${inp('bt',p,'Number of bonus tokens')}${inp('gt',p,'Number of goods tokens')}</div>`).join('')}</div>
  <div id="tie3" hidden><div class="lab">Still tied. Pick who takes the seal.</div><div class="chips">${people(g.players,'rpick',[F.r.pick])}</div></div>`}
+function dForm(g){F.r||={first:null,second:null};const r=F.r,two=g.players.length===2;
+ return`<div class="lab">${two?'Who got rid of all their cards?':'Who was out of cards first?'}</div><div class="chips">${people(g.players,'first',[r.first])}</div>${dnupSecond(g,{...r,id:F.rid})?`<div class="lab">Who was out second?</div><div class="chips">${people(g.players.filter(p=>p!==r.first),'second',[r.second])}</div>`:''}${r.first&&!two&&!dnupSecond(g,{...r,id:F.rid})?`<p style="margin-top:14px">${nm(r.first)} reaches 4 letters and wins at once.</p>`:''}`}
 function sForm(g){F.r||={end:'stop',by:null,cards:{},bonus:{}};const e=F.r.end,L=e==='last',pts=L||e==='stop';
  return`<div class="lab">How did the round end?</div><div class="chips">${[['stop','STOP'],['last','LAST CHANCE'],['mermaid','4 mermaids'],['empty','Deck ran out']].map(([v,t])=>chip('end',v,t,e===v)).join('')}</div>
  ${e==='empty'?'<p style="margin-top:14px">Nobody scores this round.</p>':`<div class="lab">${e==='mermaid'?'Who placed them?':'Who called it?'}</div><div class="chips">${people(g.players,'by',[F.r.by])}</div>`}
@@ -482,7 +509,7 @@ function takeReply(text){const g=curGame(),s=F.shot;if(!g||!s||s.c||!text.trim()
  F.shot={p:s.p,...x};document.activeElement?.blur();paint();keep();$('shot').scrollIntoView({block:'nearest'})}
 
 const curGame=()=>{const m=route().match(/^game-(.+)/);return m&&S.games[m[1]]};
-function live(){const g=curGame();if(!g||!F.r||!$('msg'))return;const r=F.r;
+function live(){const g=curGame();if(!g||!F.r||!$('msg'))return;const r=F.r;if(g.game==='dnup')return;
  if(g.game==='jaipur'){const full=g.players.every(p=>N(r.tok[p])!=null),x=jaipurRound(r,g.players);
   g.players.forEach(p=>$('o-'+p).textContent=N(r.tok[p])!=null?x.pts[p]:'');
   $('tie1').hidden=!(full&&r.camel!=null&&x.tie);$('tie3').hidden=!(full&&r.camel!=null&&x.tie===3);
@@ -491,6 +518,7 @@ function live(){const g=curGame();if(!g||!F.r||!$('msg'))return;const r=F.r;
   g.players.forEach(p=>{const o=$('o-'+p);if(o)o.textContent=full&&(r.end==='stop'||r.end==='last')?'+'+x.pts[p]:''});
   $('msg').textContent=full&&r.end==='last'?`${P(r.by).name} ${x.bet?'wins':'loses'} the bet.`:full&&r.end==='stop'&&N(r.cards[r.by])<7?'A player needs 7 points or more to say STOP. Check the score.':''}}
 function problem(g,r){
+ if(g.game==='dnup')return!r.first?'Pick who was out first.':dnupSecond(g,{...r,id:F.rid})&&!r.second?'Pick who was out second.':'';
  if(g.game==='jaipur'){for(const p of g.players)if(N(r.tok[p])==null)return'Enter rupees for '+P(p).name+'.';if(r.camel==null)return'Pick who had the most camels.';
   const x=jaipurRound(r,g.players);if(!x.win)return x.tie===3?'Pick who takes the seal.':x.tie===2?'Enter goods tokens for both players.':'Enter bonus tokens for both players.';return''}
  if(r.end==='empty')return'';if(!r.by)return r.end==='mermaid'?'Pick who placed the 4 mermaids.':'Pick who called it.';if(r.end==='mermaid')return'';
@@ -527,6 +555,7 @@ const A={
  new:v=>{F={game:v,ps:[]};go('new')},
  kind:v=>{F.game=v;F.ps=(F.ps||[]).slice(0,GAMES[v].max);if(S.cups[F.cup]&&!['any',v].includes(S.cups[F.cup].game))F.cup='';paint()},
  pick:v=>{F.ps=tog(F.ps||[],v,GAMES[F.game||'jaipur'].max);paint()},
+ first:v=>{F.r.first=v;if(F.r.second===v)F.r.second=null;paint()},second:v=>{F.r.second=v;paint()},
  won:v=>{F.w=v;paint()},
  setwin:async v=>{const g=curGame();if(g&&g.players.includes(v)&&await patch('games',g.id,{rounds:[{id:g.rounds[0]?.id||uid(),by:v}]},'Result saved.'))paint()},
  start:async()=>{const id=uid(),k=F.game||'jaipur';if(await put('games',{id,game:k,players:F.ps,rounds:GAMES[k].simple?[{id:uid(),by:F.w}]:[],cup:F.cup||null,at:Date.now()}))go('game-'+id)},
@@ -535,7 +564,8 @@ const A={
  gpick:async v=>{const g=curGame();if(await patch('games',g.id,{pick:v}))paint()},
  saveround:async v=>{const g=S.games[v],m=problem(g,F.r);if(m){$('msg').textContent=m;return}
   const src=F.r,r={id:F.rid||uid()},nums=o=>Object.fromEntries(g.players.map(p=>[p,N(o?.[p])]));
-  if(g.game==='jaipur'){r.tok=nums(src.tok);r.camel=src.camel;if(jaipurRound(src,g.players).tie){r.bt=nums(src.bt);r.gt=nums(src.gt);r.pick=src.pick||null}}
+  if(g.game==='dnup'){r.first=src.first;r.second=dnupSecond(g,r)?src.second:null}
+  else if(g.game==='jaipur'){r.tok=nums(src.tok);r.camel=src.camel;if(jaipurRound(src,g.players).tie){r.bt=nums(src.bt);r.gt=nums(src.gt);r.pick=src.pick||null}}
   else{r.end=src.end;r.by=src.end==='empty'?null:src.by;if(src.end==='stop'||src.end==='last')r.cards=nums(src.cards);if(src.end==='last')r.bonus=nums(src.bonus)}
   const rounds=F.rid?g.rounds.map(x=>x.id===F.rid?r:x):[...g.rounds,r];
   if(await patch('games',v,{rounds,pick:null})){F={};paint();$('scroll').scrollTop=0}},
