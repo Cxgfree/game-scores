@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: 'self'; manifest-src 'self'; worker-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob: 'self'; connect-src 'self' https://*.workers.dev; manifest-src 'self'; worker-src 'self'">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Game Scores">
 <link rel="manifest" href="manifest.webmanifest?v=trophy"><link rel="apple-touch-icon" href="trophy-180.png"><link rel="icon" href="trophy-180.png">
@@ -92,7 +92,7 @@ a.ph{text-decoration:none}.chips .ph{background:var(--go);color:var(--goink);bor
 <nav id="nav" aria-label="Sections"></nav><div id="note" role="status"></div>
 <script id="bridge">
 // Storage. Everything stays in this browser, on this device.
-const LS={scores:'game-scores',draft:'game-scores-draft',saved:'game-scores-backup-at'};
+const LS={scores:'game-scores',draft:'game-scores-draft',saved:'game-scores-backup-at',reader:'game-scores-reader'};
 const native=async(name,o={})=>{
  if(name==='load')return localStorage.getItem(LS.scores)??'{}';
  if(name==='save'){localStorage.setItem(LS.scores,o.json);navigator.storage?.persist?.().catch(()=>{});return true}
@@ -386,7 +386,9 @@ settings(){const c=['players','games'].map(k=>list(k).length),at=+localStorage.g
  <div class="chips">${btn('backup','','Save a backup')}<label class="ph" style="background:var(--bg);color:var(--ink);border:1.5px solid var(--line)">Bring in a backup<input type="file" id="imp" data-import="1"></label></div>${btn('pastebackup','','Paste a backup','link')}
  ${F.pb?'<textarea id="restore" data-restore="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the backup here" aria-label="Backup text"></textarea>':''}
  ${F.bk?`<div class="shot"><p role="status" style="margin:0 0 10px"><b>${esc(F.bk.at)}</b></p><div class="chips">${btn('copybackup','','Copy the backup')}<a class="ph" download="game-scores-${iso(Date.now())}.json" href="data:application/json;charset=utf-8,${encodeURIComponent(backupText())}">Download file</a></div>${F.bk.show?`<textarea readonly aria-label="Your backup">${esc(backupText())}</textarea>`:''}</div>`:''}
- <h2>Photo scoring</h2><p>You take the photo in the free DeepSeek app, then paste the reply here. DeepSeek gets the photo. This app never does. Jaipur and Sea Salt & Paper only.</p><p class="soft small">Your scores stay on this device. Nothing here costs money.</p><p class="soft small">Version 5</p>`},
+ <h2>Photo scoring</h2>${reader()?`<p><b>Automatic reading is on.</b> Tap a player in a round, take the photo, then check the count.</p><p class="soft small">Photos go to your own reader at ${esc(new URL(reader().url).hostname)} and its Cloudflare AI. The app does not keep them. Jaipur and Sea Salt & Paper only.</p>${btn('dropreader','','Turn off automatic reading','link')}`:`<p>Set up your own free reader once. After that you take a photo and the score fills in. Jaipur and Sea Salt & Paper only.</p>
+ <ol class="do"><li>Create the reader in a free Cloudflare account. Make up a passcode there.<br><a class="ph" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Cxgfree/game-scores/tree/main/reader" target="_blank" rel="noopener">Set up the reader</a></li><li>Enter its address and your passcode here.<label for="rurl">Reader address</label><input id="rurl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name.workers.dev"><label for="rpass">Passcode</label><input id="rpass" type="password" autocomplete="off" autocapitalize="off">${btn('setreader','','Connect','main')}</li></ol><p class="soft small">Until then, use the DeepSeek app and paste its reply.</p>`}
+ <p class="soft small">Your scores stay on this device. Backups leave out the reader address and passcode.</p><p class="soft small">Version 6</p>`},
 'new'(){const k=F.game||'jaipur',G=GAMES[k],cup=S.cups[F.cup],ids=cup?cup.players:active().map(p=>p.id);
  const cups=list('cups').filter(c=>(c.game==='any'||c.game===k)&&!cupResult(c,list('games')).win);
  return`${btn('back','play','Back','link')}<h1>${G.simple?'Add result':'New game'}</h1><div class="chips">${Object.keys(GAMES).map(x=>chip('kind',x,esc(GAMES[x].name),x===k)).join('')}</div>
@@ -459,7 +461,24 @@ function sForm(g){F.r||={end:'stop',by:null,cards:{},bonus:{}};const e=F.r.end,L
  ${pts?`<div class="ent ${L?'two':''} hd" style="margin-top:12px"><span></span><span>Card points</span>${L?'<span>Color bonus</span>':''}<span class="r">Scores</span></div>${g.players.map(p=>`<div class="ent ${L?'two':''}"><span class="who">${nm(p)}</span>${inp('cards',p,'Card points')}${L?inp('bonus',p,'Color bonus'):''}<output id="o-${p}"></output></div>`).join('')}
  <p class="soft small" style="margin-top:10px">Card points include mermaids.${L?' Color bonus: 1 point per card of your most common color.':''}</p>`:''}`}
 
-// Photo scoring. You take the photo in the free DeepSeek app and paste the reply here. DeepSeek lists the pieces it sees. The page does the sums.
+// Photo scoring. Your own reader (see reader/) lists the pieces in a photo. Without one, you use the free DeepSeek app and paste its reply. The page does the sums.
+// The reader address and passcode stay under their own name on this device, outside the scores and the backups.
+const reader=()=>{try{const r=JSON.parse(localStorage[LS.reader]);return r.url&&r.pass?r:null}catch{return null}};
+const readerUrl=t=>{try{const u=new URL(/^https?:/i.test(t.trim())?t.trim():'https://'+t.trim());return u.hostname.endsWith('.workers.dev')?'https://'+u.hostname+'/':null}catch{return null}};
+async function callReader(r,body,signal){let a;try{a=await fetch(r.url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+encodeURIComponent(r.pass)},body:JSON.stringify(body),signal,credentials:'omit',referrerPolicy:'no-referrer'})}catch(e){throw{code:e?.name==='AbortError'||e?.name==='TimeoutError'?'timeout':'offline'}}
+ let d=null;try{d=await a.json()}catch{}if(!a.ok||!d||d.error)throw{code:d?.error||(a.status===429?'daily_limit':'busy')};return d}
+const OOPS={bad_passcode:'Your reader did not accept the passcode. Check it in Settings.',no_passcode:'Your reader has no passcode of 8 characters or more. Add one in Cloudflare.',daily_limit:'Today\'s free reads are used up. They start again at midnight UTC.',busy:'Your reader has a problem right now. Try again soon.',no_list:'The reader did not return a clear list. Try a new photo.',bad_request:'The reader did not accept this photo. Try another one.',timeout:'The reader took too long. Try again.',offline:'No connection to your reader. Check your internet and the address in Settings.',photo:'This photo did not open. Try another one.',closed:'The app closed before the count came back. Take the photo again.'};
+let ctl=null,pic=null;const noPic=()=>{ctl?.abort();ctl=null;if(pic)URL.revokeObjectURL(pic);pic=null};
+async function shrink(file){const u=URL.createObjectURL(file);try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,1600/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(i.naturalWidth*k));c.height=Math.max(1,Math.round(i.naturalHeight*k));c.getContext('2d').drawImage(i,0,0,c.width,c.height);return await new Promise((y,n)=>c.toBlob(b=>b?y(b):n(),'image/jpeg',.88))}finally{URL.revokeObjectURL(u)}}
+const dataUrl=b=>new Promise((y,n)=>{const f=new FileReader();f.onload=()=>y(f.result);f.onerror=n;f.readAsDataURL(b)});
+async function readPhoto(p,file){const g=curGame(),r=reader();if(!g||!r)return;noPic();const c=ctl=new AbortController(),f=F,s=f.shot={p,wait:1},mine=()=>F===f&&f.shot===s;paint();keep();$('shot').scrollIntoView({block:'nearest'});
+ const t=setTimeout(()=>c.abort(),90000);
+ try{let b,u;try{b=await shrink(file);u=await dataUrl(b)}catch{throw{code:'photo'}}if(!mine())return;pic=URL.createObjectURL(b);paint();
+  const d=await callReader(r,{ask:ASK[g.game],photo:u},c.signal);if(!mine())return;let x;try{x=tidy(g.game,d.list)}catch{throw{code:'no_list'}}
+  if(!Object.keys(x.c).length)throw{code:'none'};f.shot={p,...x}}
+ catch(e){if(!mine())return;f.shot={p,oops:e?.code==='none'?`The reader found no ${g.game==='jaipur'?'tokens':'cards'}. Try a closer photo with more light.`:OOPS[e?.code]||OOPS.busy}}
+ finally{clearTimeout(t)}
+ paint();keep();$('shot')?.scrollIntoView({block:'nearest'})}
 const SSPC={crab:['Crab',9],boat:['Boat',8],fish:['Fish',7],swimmer:['Swimmer',5],shark:['Shark',5],shell:['Shell',6],octopus:['Octopus',5],penguin:['Penguin',3],sailor:['Sailor',2],mermaid:['Mermaid',4],lighthouse:['Lighthouse',1],shoal:['Shoal of fish',1],colony:['Penguin colony',1],captain:['Captain',1]};
 const COLS={darkblue:'Dark blue',lightblue:'Light blue',black:'Black',yellow:'Yellow',green:'Green',purple:'Purple',gray:'Gray',lightorange:'Light orange',pink:'Pink',orange:'Orange'};
 const JPC={};for(const[k,n,,,v]of GOODS)for(const x of v)(JPC[k+'-'+x]||=[n+' '+x,0])[1]++;
@@ -480,9 +499,11 @@ Reply with only JSON like {"cards":[{"type":"crab","color":"darkblue"},{"type":"
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(3)),x=>'ABCDEFGHJKMNPQRSTVWXYZ'[x%22]).join('');
 const wording=(game,c)=>`${ASK[game]}\nAdd "code":"${c}" to the JSON.`;
 const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg>';
-function photoBox(g){const J=g.game==='jaipur',s=F.shot;if(!J&&F.r&&!/stop|last/.test(F.r.end))return'';
- let o=`<div class="lab">Score from a photo, or type the score below</div><p class="soft small">${J?'One photo per player. Lay the tokens flat. Turn bonus tokens to the gold side so the number shows.':'One photo per player. Lay out all cards, from hand and table. Keep the corner symbols in view.'}</p><div class="chips">${g.players.map(p=>btn('shoot',p,CAM+nm(p),'ph',`aria-label="Score ${nm(p)} from a photo"`)).join('')}</div>`;
- if(!s)return o;o+=`<div class="shot" id="shot"><h3 style="margin:0">${nm(s.p)}</h3>`;
+function photoBox(g){const J=g.game==='jaipur',s=F.shot,auto=reader()&&!F.hand;if(!J&&F.r&&!/stop|last/.test(F.r.end))return'';
+ let o=`<div class="lab">Score from a photo, or type the score below</div><p class="soft small">${J?'One photo per player. Lay the tokens flat. Turn bonus tokens to the gold side so the number shows.':'One photo per player. Lay out all cards, from hand and table. Keep the corner symbols in view.'}</p><div class="chips">${g.players.map(p=>auto?`<label class="ph">${CAM}${nm(p)}<input type="file" accept="image/*" id="ph-${esc(p)}" data-photo="${esc(p)}" aria-label="Photo for ${nm(p)}" ${s?.wait?'disabled':''}></label>`:btn('shoot',p,CAM+nm(p),'ph',`aria-label="Score ${nm(p)} from a photo"`)).join('')}</div>${reader()?btn('byhand','',auto?'Use the DeepSeek app instead':'Use automatic reading','link'):btn('open','settings','Set up automatic reading','link')}`;
+ if(!s)return o;o+=`<div class="shot" id="shot"><h3 style="margin:0">${nm(s.p)}</h3>${pic&&!s.code?`<img src="${pic}" alt="Your photo">`:''}`;
+ if(s.wait)return o+`<p role="status" style="margin:8px 0 0">Reading the photo. This takes a few seconds or more.</p>${btn('dropshot','','Cancel','link')}</div>`;
+ if(s.oops)return o+`<p class="bad" role="alert" style="margin:8px 0 0">${esc(s.oops)}</p><p class="small" style="margin:8px 0 0">Tap the player to try again, use DeepSeek, or type the score.</p>${btn('dropshot','','Close','link')}</div>`;
  if(!s.c)return o+`<ol class="do"><li>Copy the instructions.<br>${btn('copyask','','Copy instructions')}</li><li>Open DeepSeek. Paste the instructions, add your photo and send.<br><a class="ph" href="https://chat.deepseek.com/" target="_blank" rel="noopener">Open DeepSeek</a></li><li>Copy the reply. Come back here and paste it.<br>${btn('pastereply','','Paste reply')}</li></ol><textarea id="reply" data-reply="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Or paste the reply here" aria-label="DeepSeek reply"></textarea>${s.err?`<p class="bad" role="alert" style="margin:8px 0 0">${esc(s.err)}</p>`:''}${btn('dropshot','','Cancel','link')}</div>`;
  const T=J?JPC:SSPC,row=(grp,k,t,max)=>`<div class="cnt"><span>${t}</span>${btn('cnt',grp+'|'+k+'|-1','−','',`aria-label="One less ${t}"`)}<b>${s[grp][k]}</b>${btn('cnt',grp+'|'+k+'|1','+','',`aria-label="One more ${t}" ${s[grp][k]>=max?'disabled':''}`)}</div>`;
  const block=(grp,T,title,add,max)=>`<h3>${title}</h3>${Object.keys(T).filter(k=>k in s[grp]).map(k=>row(grp,k,max?T[k]:T[k][0],max||T[k][1])).join('')}<select id="add-${grp}" data-add="${grp}" aria-label="${add}"><option value="">${add}</option>${Object.keys(T).filter(k=>!(k in s[grp])).map(k=>`<option value="${k}">${max?T[k]:T[k][0]}</option>`).join('')}</select>`;
@@ -573,7 +594,7 @@ const A={
   if(!$('delr')){const b=document.createElement('span');b.id='delr';b.innerHTML=danger('delround',v,'Delete round');$('app').querySelector('[data-a=canceledit]').after(' ',b)}},
  delround:async v=>{const b=document.querySelector('[data-a=delround]');if(armed!=='delround'+v){armed='delround'+v;b.textContent='Tap again to delete';return}armed=null;
   const g=curGame();if(await patch('games',g.id,{rounds:g.rounds.filter(x=>x.id!==v),pick:null},'Round deleted.')){F={};paint()}},
- shoot:v=>{F.shot={p:v,code:code()};paint();$('shot').scrollIntoView({block:'nearest'})},
+ shoot:v=>{noPic();F.shot={p:v,code:code()};paint();$('shot').scrollIntoView({block:'nearest'})},
  copyask:async()=>{try{await navigator.clipboard.writeText(wording(curGame().game,F.shot.code));note('Copied. Paste this into DeepSeek with your photo.')}catch{note('Copy did not work. Try again.')}},
  pastereply:async()=>{let t='';try{t=await navigator.clipboard.readText()}catch{return note('Paste the reply into the box instead.')}if(t.trim())takeReply(t);else note('Nothing to paste. Copy the reply first.')},
  // Every path shows something on screen. The panel stays open, so there is always another way to save.
@@ -585,11 +606,17 @@ const A={
   try{await sent;saved('Backup shared.')}catch(e){F.bk&&(F.bk.at=e?.name==='AbortError'?'Nothing was saved. Try again, or copy the backup.':'Sharing did not work here. Copy the backup instead.');if(route()==='settings')paint()}},
  copybackup:async()=>{const t=backupText();try{await navigator.clipboard.writeText(t);saved('Copied. Paste it into Notes to keep it.')}catch{F.bk={at:'Copy did not work. Press and hold the text below, then copy it.',show:1};paint()}},
  pastebackup:async()=>{let t='';try{t=await navigator.clipboard.readText()}catch{}F.pb=1;if(t.trim())await bringIn(t);else{paint();note('Paste the backup into the box.')}},
- dropshot:()=>{delete F.shot;paint()},
+ dropshot:()=>{noPic();delete F.shot;paint()},
+ byhand:()=>{noPic();delete F.shot;F.hand=!F.hand;paint()},
+ dropreader:()=>{localStorage.removeItem(LS.reader);paint();note('Automatic reading is off.')},
+ setreader:async()=>{const url=readerUrl($('rurl').value),pass=$('rpass').value.trim();if(!url)return note('Enter the address that ends in workers.dev.');if(!pass)return note('Enter your passcode.');
+  note('Checking your reader.');try{await callReader({url,pass},{check:1},AbortSignal.timeout(20000))}catch(e){return note(OOPS[e?.code]||OOPS.busy)}
+  try{localStorage[LS.reader]=JSON.stringify({url,pass})}catch{return note('Storage is full. The reader was not saved.')}
+  if(route()==='settings')paint();note('Connected. Try a photo in your next round.')},
  cnt:v=>{const[a,k,d]=v.split('|'),o=F.shot[a];o[k]+=+d;if(o[k]<1)delete o[k];paint()},
  useshot:()=>{const g=curGame(),s=F.shot,p=s.p,r=F.r;if(g.game==='jaipur'){const x=jaipurCount(s.c);r.tok[p]=String(x.tok);if(x.camel)r.camel=p;else if(r.camel===p)r.camel=null}
   else if(s.c.mermaid===4){r.end='mermaid';r.by=p}else{const x=sspCount(s.c,s.col);r.cards[p]=String(x.cards);r.bonus[p]=String(x.bonus)}
-  delete F.shot;paint();note('Score filled in for '+P(p).name+'. Save the round when both are done.'.replace('both are',g.players.length>2?'all are':'both are'))},
+  noPic();delete F.shot;paint();note('Score filled in for '+P(p).name+'. Save the round when both are done.'.replace('both are',g.players.length>2?'all are':'both are'))},
  canceledit:()=>{F={};armed=null;paint()},
  delgame:async v=>{if(armed!=='delgame'+v){sure('delgame'+v);document.querySelector('details').open=true;return}armed=null;if(await del('games',v,'Game deleted.'))go('play')},
  hide:async v=>{if(await patch('players',v,{hidden:!S.players[v].hidden}))paint()},
@@ -606,13 +633,14 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
  else{const name=$('ren').value.trim(),id=f.dataset.v;if(!name)return note('Type a name first.');if(list('players').some(p=>p.id!==id&&p.name.toLowerCase()===name.toLowerCase()))return note(name+' is already in your list.');if(await patch('players',id,{name},'Name saved.')){delete F.ren;paint()}}keep()});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.reply)return takeReply(t.value);if(d.restore){if(t.value.trim().endsWith('}'))bringIn(t.value);return}if(d.r){(F.r[d.r]||={})[d.p]=t.value;live()}else if(d.k&&d.k!=='cup')F[d.k]=t.value;keep()});
 document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
+ if(d.photo){const f=t.files[0];t.value='';if(f)await readPhoto(d.photo,f);return}
  if(d.import){const f=t.files[0];t.value='';if(!f)return;let x='';try{x=await f.text()}catch{return note('This file did not open. Try again.')}return bringIn(x)}
  if(d.add&&t.value){F.shot[d.add][t.value]=1;t.blur();paint();keep();return}
  if(d.k==='cup'){F.cup=t.value;const c=S.cups[F.cup];if(c)F.ps=(F.ps||[]).filter(p=>c.players.includes(p));t.blur();paint();keep()}
  if(d.date&&t.value){const g=S.games[d.date],o=new Date(g.at),[y,m,x]=t.value.split('-').map(Number);await patch('games',d.date,{at:new Date(y,m-1,x,o.getHours(),o.getMinutes(),o.getSeconds()).getTime()},'Date saved.')}});
 const keep=()=>window.claude?.hot?.snapshot?.(()=>({F,kind,from}));
 
-async function start(d){if(d?.F){F=d.F;kind=d.kind||'all';from=d.from||'play'}last=route();paint();keep();
+async function start(d){if(d?.F){F=d.F;if(F.shot?.wait)F.shot={p:F.shot.p,oops:OOPS.closed};kind=d.kind||'all';from=d.from||'play'}last=route();paint();keep();
  const t=setTimeout(()=>{late=true;if(state==='loading')paint();else note('Your scores are out of date. Check your connection.')},10000);
  try{db=await window.claude?.use?.('db')}catch{db=null}
  if(!db){clearTimeout(t);state='none';return paint()}
