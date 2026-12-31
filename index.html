@@ -314,8 +314,10 @@ play(){const g=byDate(list('games')),live=g.filter(x=>!result(x).win),done=g.fil
 settings(){const c=['players','games'].map(k=>list(k).length),at=+localStorage.getItem(LS.saved);
  return`${btn('back',from.startsWith('game-')?from:'play',from.startsWith('game-')?'Back to game':'Back','link')}<h1>Settings</h1>
  <h2>Backup</h2><p>${many(c[0],'player')} and ${many(c[1],'game')} on this device. ${at?'Last backup: '+day(at)+'.':'No backup yet.'}</p><p class="soft small">If you delete the app or clear website data in Safari, your scores go too. Save a backup to Files now and then.</p>
- <div class="chips">${btn('backup','','Save a backup')}<label class="ph" style="background:var(--bg);color:var(--ink);border:1.5px solid var(--line)">Bring in a backup<input type="file" id="imp" data-import="1"></label></div>
- <h2>Photo scoring</h2><p>You take the photo in the free DeepSeek app, then paste the reply here. DeepSeek gets the photo. This app never does.</p><p class="soft small">Your scores stay on this device. Nothing here costs money.</p>`},
+ <div class="chips">${btn('backup','','Save a backup')}<label class="ph" style="background:var(--bg);color:var(--ink);border:1.5px solid var(--line)">Bring in a backup<input type="file" id="imp" data-import="1"></label></div>${btn('pastebackup','','Paste a backup','link')}
+ ${F.pb?'<textarea id="restore" data-restore="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the backup here" aria-label="Backup text"></textarea>':''}
+ ${F.bk?`<div class="shot"><p role="status" style="margin:0 0 10px"><b>${esc(F.bk.at)}</b></p><div class="chips">${btn('copybackup','','Copy the backup')}<a class="ph" download="game-scores-${iso(Date.now())}.json" href="data:application/json;charset=utf-8,${encodeURIComponent(backupText())}">Download file</a></div>${F.bk.show?`<textarea readonly aria-label="Your backup">${esc(backupText())}</textarea>`:''}</div>`:''}
+ <h2>Photo scoring</h2><p>You take the photo in the free DeepSeek app, then paste the reply here. DeepSeek gets the photo. This app never does.</p><p class="soft small">Your scores stay on this device. Nothing here costs money.</p><p class="soft small">Version 2</p>`},
 'new'(){const k=F.game||'jaipur',G=GAMES[k],cup=S.cups[F.cup],ids=cup?cup.players:active().map(p=>p.id);
  const cups=list('cups').filter(c=>(c.game==='any'||c.game===k)&&!cupResult(c,list('games')).win);
  return`${btn('back','play','Back','link')}<h1>New game</h1><div class="chips">${Object.keys(GAMES).map(x=>chip('kind',x,esc(GAMES[x].name),x===k)).join('')}</div>
@@ -470,6 +472,10 @@ async function addPlayer(){const name=(F.newp||'').trim();if(!name)return note('
  const id=same?same.id:uid();
  if(await(same?patch('players',id,{hidden:false}):put('players',{id,name,c:list('players').length%8,at:Date.now()}))){F.newp='';
   if(route()==='new')F.ps=tog(F.ps||[],id,GAMES[F.game||'jaipur'].max);if(route()==='newcup')F.c.ps=[...F.c.ps,id];paint()}}
+const backupText=()=>localStorage.getItem(LS.scores)??'{"players":{},"games":{},"cups":{}}';
+const saved=t=>{try{localStorage.setItem(LS.saved,Date.now())}catch{}F.bk={at:t};if(route()==='settings')paint()};
+async function bringIn(text){let D;try{D=JSON.parse(text.trim())}catch{}
+ const ok=await write(async()=>{const n=await window.claude.merge(D);if(n){delete F.pb;note(!n.games&&!n.players&&!n.cups?'Everything in this backup is already here.':`Added ${many(n.games,'game')} and ${many(n.players,'player')}.`)}else note('This is not a scores backup.')});if(ok)paint()}
 const A={
  open:v=>go(v),back:v=>go(v),jump:v=>{const h=$('r-'+v);h.scrollIntoView();h.focus({preventScroll:true})},filter:v=>{kind=v;paint()},more:()=>{F.more=(F.more||50)+50;paint()},
  new:v=>{F={game:v,ps:[]};go('new')},
@@ -492,10 +498,15 @@ const A={
  shoot:v=>{F.shot={p:v,code:code()};paint();$('shot').scrollIntoView({block:'nearest'})},
  copyask:async()=>{try{await navigator.clipboard.writeText(wording(curGame().game,F.shot.code));note('Copied. Paste this into DeepSeek with your photo.')}catch{note('Copy did not work. Try again.')}},
  pastereply:async()=>{let t='';try{t=await navigator.clipboard.readText()}catch{return note('Paste the reply into the box instead.')}if(t.trim())takeReply(t);else note('Nothing to paste. Copy the reply first.')},
- backup:async()=>{try{const f=new File([await native('load')],`game-scores-${iso(Date.now())}.json`,{type:'application/json'});
-   if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});
-   else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
-   localStorage.setItem(LS.saved,Date.now());paint()}catch(e){if(e?.name!=='AbortError')note('The backup did not work. Try again.')}},
+ // Every path shows something on screen. The panel stays open, so there is always another way to save.
+ backup:async()=>{const text=backupText(),name='game-scores-'+iso(Date.now()),make=(x,t)=>new File([text],name+x,{type:t}),ok=f=>{try{return!!navigator.canShare?.({files:[f]})}catch{return false}};
+  F.bk={at:'Pick a way to save.'};const f=[make('.json','application/json'),make('.txt','text/plain')].find(ok),phone=matchMedia('(pointer: coarse)').matches;
+  // Call share straight from the tap. iPhones refuse it after a wait.
+  let sent=null;if(f&&phone)try{sent=navigator.share({files:[f]})}catch(e){sent=Promise.reject(e)}
+  paint();if(!sent)return;
+  try{await sent;saved('Backup shared.')}catch(e){F.bk&&(F.bk.at=e?.name==='AbortError'?'Nothing was saved. Try again, or copy the backup.':'Sharing did not work here. Copy the backup instead.');if(route()==='settings')paint()}},
+ copybackup:async()=>{const t=backupText();try{await navigator.clipboard.writeText(t);saved('Copied. Paste it into Notes to keep it.')}catch{F.bk={at:'Copy did not work. Press and hold the text below, then copy it.',show:1};paint()}},
+ pastebackup:async()=>{let t='';try{t=await navigator.clipboard.readText()}catch{}F.pb=1;if(t.trim())await bringIn(t);else{paint();note('Paste the backup into the box.')}},
  dropshot:()=>{delete F.shot;paint()},
  cnt:v=>{const[a,k,d]=v.split('|'),o=F.shot[a];o[k]+=+d;if(o[k]<1)delete o[k];paint()},
  useshot:()=>{const g=curGame(),s=F.shot,p=s.p,r=F.r;if(g.game==='jaipur'){const x=jaipurCount(s.c);r.tok[p]=String(x.tok);if(x.camel)r.camel=p;else if(r.camel===p)r.camel=null}
@@ -515,10 +526,9 @@ const A={
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled||busy)return;const k=b.dataset.a+b.dataset.v;if(armed&&armed!==k)armed=null;await A[b.dataset.a](b.dataset.v);keep()});
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.dataset.f==='addp')await addPlayer();
  else{const name=$('ren').value.trim(),id=f.dataset.v;if(!name)return note('Type a name first.');if(list('players').some(p=>p.id!==id&&p.name.toLowerCase()===name.toLowerCase()))return note(name+' is already in your list.');if(await patch('players',id,{name},'Name saved.')){delete F.ren;paint()}}keep()});
-document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.reply)return takeReply(t.value);if(d.r){(F.r[d.r]||={})[d.p]=t.value;live()}else if(d.k&&d.k!=='cup')F[d.k]=t.value;keep()});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.reply)return takeReply(t.value);if(d.restore){if(t.value.trim().endsWith('}'))bringIn(t.value);return}if(d.r){(F.r[d.r]||={})[d.p]=t.value;live()}else if(d.k&&d.k!=='cup')F[d.k]=t.value;keep()});
 document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
- if(d.import){const f=t.files[0];t.value='';if(!f)return;let D;try{D=JSON.parse(await f.text())}catch{}
-  const ok=await write(async()=>{const n=await window.claude.merge(D);note(n?`Added ${many(n.games,'game')} and ${many(n.players,'player')}.`:'This file is not a scores backup.')});if(ok)paint();return}
+ if(d.import){const f=t.files[0];t.value='';if(!f)return;let x='';try{x=await f.text()}catch{return note('This file did not open. Try again.')}return bringIn(x)}
  if(d.add&&t.value){F.shot[d.add][t.value]=1;t.blur();paint();keep();return}
  if(d.k==='cup'){F.cup=t.value;const c=S.cups[F.cup];if(c)F.ps=(F.ps||[]).filter(p=>c.players.includes(p));t.blur();paint();keep()}
  if(d.date&&t.value){const g=S.games[d.date],o=new Date(g.at),[y,m,x]=t.value.split('-').map(Number);await patch('games',d.date,{at:new Date(y,m-1,x,o.getHours(),o.getMinutes(),o.getSeconds()).getTime()},'Date saved.')}});
