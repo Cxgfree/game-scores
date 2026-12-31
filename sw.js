@@ -1,6 +1,6 @@
 // Opens the app from the saved copy, so it works offline. Fetches a fresh copy for the next open.
 const CACHE='game-scores-app',FILES=['./','manifest.webmanifest','icon-180.png','icon-512.png'];
-addEventListener('install',e=>{skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)))});
+addEventListener('install',e=>{skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))))});
 addEventListener('activate',e=>e.waitUntil(clients.claim()));
 addEventListener('fetch',e=>{const u=new URL(e.request.url);
  if(e.request.method!=='GET'||!u.href.startsWith(registration.scope))return;
