@@ -210,6 +210,17 @@ function standings(ids,games,kind){
     return{id,played:mine.length,wins,pct:mine.length?Math.round(100*wins/mine.length):0,streak}})
   .sort((a,b)=>b.wins-a.wins||b.pct-a.pct||b.played-a.played);
 }
+// Start and end of a period, in local time. The end is the first moment after it. Weeks start on Monday.
+function periodRange(s,now=Date.now()){
+  const d=new Date(now),y=d.getFullYear(),m=d.getMonth(),x=d.getDate()-(d.getDay()+6)%7,at=(...a)=>new Date(...a).getTime();
+  if(s.p==='dates'){const f=t=>/^\d{4}-\d\d-\d\d$/.test(t||'')?t.split('-').map(Number):null,a=f(s.from),b=f(s.to);return a&&b?[at(a[0],a[1]-1,a[2]),at(b[0],b[1]-1,b[2]+1)]:null}
+  return{week:[at(y,m,x),at(y,m,x+7)],lastweek:[at(y,m,x-7),at(y,m,x)],month:[at(y,m,1),at(y,m+1,1)],lastmonth:[at(y,m-1,1),at(y,m,1)],year:[at(y,0,1),at(y+1,0,1)]}[s.p];
+}
+// Everyone who finished a game in the period, most wins first. Several leaders means a tie.
+function periodWins(games,[a,b],kind){
+  const G=games.filter(g=>g.at>=a&&g.at<b),rows=standings([...new Set(G.flatMap(g=>g.players))],G,kind).filter(x=>x.played);
+  return{rows,lead:rows.filter(x=>x.wins===rows[0].wins).map(x=>x.id),n:G.filter(g=>(kind==='all'||g.game===kind)&&result(g).win).length};
+}
 </script>
 <script id="rules">
 // Rules refreshers. Text and drawings only. No saved data here.
@@ -375,6 +386,15 @@ function winPage(g){const w=result(g).win,cup=S.cups[g.cup];
  return`<div class="board ${g.game}"><h1>${esc(GAMES[g.game].name)}</h1>${cup?`<p>${esc(cup.name)}</p>`:''}${g.players.map(p=>`<div class="pl">${av(p)}<b>${nm(p)}</b><span class="lbl">${w?(p===w?'Won':'Lost'):''}</span></div>`).join('')}${btn('open','rules-'+g.game,'Read the rules','link').replace('link"','link" style="color:#fff"')}</div>
  ${w?`<div class="won" role="status">${nm(w)} wins</div>${btn('again',g.id,'Play again','main')}`:`<h2>Who won?</h2><div class="chips">${people(g.players,'setwin',[])}</div>`}
  <details><summary>Game settings</summary>${w?`<div class="lab">Wrong winner? Pick the right one.</div><div class="chips">${people(g.players,'setwin',[w])}</div>`:''}<label for="gdate">Date played</label><input type="date" id="gdate" data-date="${esc(g.id)}" value="${iso(g.at)}">${danger('delgame',g.id,'Delete game')}</details>`}
+// Most wins in a period. This only reads finished games, so nothing extra is saved.
+const PERIODS={week:'This week',lastweek:'Last week',month:'This month',lastmonth:'Last month',year:'This year',dates:'Pick dates'};
+let span={p:'month',game:'all'};
+function winsList(){const t=periodRange(span);if(!t)return'<p class="soft">Pick both dates.</p>';if(t[0]>=t[1])return'<p class="bad">The first date is after the last date.</p>';
+ const r=periodWins(list('games'),t,span.game),l=r.lead.map(nm),a=day(t[0]),b=day(new Date(t[1]).setDate(new Date(t[1]).getDate()-1));
+ return`<p class="soft small">${a===b?a:a+' to '+b}. ${many(r.n,'finished game')}.</p>${r.n?`<div class="won" role="status">${l.length>1?l.slice(0,-1).join(', ')+' and '+l.at(-1)+' tie':l[0]+(t[1]>Date.now()?' leads':' won')} with ${many(r.rows[0].wins,'win')}</div>${rows(r.rows.map(x=>`<li>${btn('open','player-'+x.id,`${av(x.id)}<span class="grow"><b>${nm(x.id)}</b><span class="soft small">${x.played} played, ${x.pct}% won</span></span><span class="num" aria-label="${many(x.wins,'win')}">${x.wins}</span>`,'row')}</li>`))}`:'<div class="empty"><h3>No finished games in this period</h3><p style="margin:6px 0 0">Pick another period or game.</p></div>'}`}
+const winsBox=()=>`<h2>Most wins</h2><div class="chips">${Object.entries(PERIODS).map(([k,t])=>chip('period',k,t,span.p===k)).join('')}</div>
+ ${span.p==='dates'?`<div class="how" style="margin-top:0"><div><label for="sfrom">From</label><input type="date" id="sfrom" data-span="from" value="${esc(span.from)}"></div><div><label for="sto">To</label><input type="date" id="sto" data-span="to" value="${esc(span.to)}"></div></div>`:''}
+ <label for="sgame">Game</label><select id="sgame" data-span="game">${[['all','All games'],...Object.entries(GAMES).map(([k,g])=>[k,g.name])].map(([k,t])=>`<option value="${k}" ${span.game===k?'selected':''}>${esc(t)}</option>`).join('')}</select><div id="wins" style="margin-top:14px">${winsList()}</div>`;
 const V={
 play(){const g=byDate(list('games')),live=g.filter(x=>!result(x).win),done=g.filter(x=>result(x).win).slice(0,5);
  return`<h1>Board game scores</h1>${installed()?'':'<div class="empty" style="margin-bottom:16px"><h3>Add this to your Home Screen first</h3><p style="margin:6px 0 0">In Safari, tap Share, then Add to Home Screen. Open the new icon. The icon keeps its own scores, separate from Safari.</p></div>'}${live.length?`<h2 style="margin-top:0">In progress</h2>${rows(live.map(gameRow))}<h2>Games</h2>`:''}<div class="tiles">${Object.keys(GAMES).map(k=>`<div><button type="button" class="tile" data-a="new" data-v="${k}"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${art[k]()}</svg><span>${esc(GAMES[k].name)}</span><small>${GAMES[k].simple?'Add result':'New game'}</small></button>${btn('open','rules-'+k,'How to play','','aria-label="How to play '+esc(GAMES[k].name)+'"')}</div>`).join('')}</div>
@@ -388,7 +408,7 @@ settings(){const c=['players','games'].map(k=>list(k).length),at=+localStorage.g
  ${F.bk?`<div class="shot"><p role="status" style="margin:0 0 10px"><b>${esc(F.bk.at)}</b></p><div class="chips">${btn('copybackup','','Copy the backup')}<a class="ph" download="game-scores-${iso(Date.now())}.json" href="data:application/json;charset=utf-8,${encodeURIComponent(backupText())}">Download file</a></div>${F.bk.show?`<textarea readonly aria-label="Your backup">${esc(backupText())}</textarea>`:''}</div>`:''}
  <h2>Photo scoring</h2>${reader()?`<p><b>Automatic reading is on.</b> Tap a player in a round, take the photo, then check the count.</p><p class="soft small">Photos go to your own reader at ${esc(new URL(reader().url).hostname)} and its Cloudflare AI. The app does not keep them. Jaipur and Sea Salt & Paper only.</p>${btn('dropreader','','Turn off automatic reading','link')}`:`<p>Set up your own free reader once. After that you take a photo and the score fills in. Jaipur and Sea Salt & Paper only.</p>
  <ol class="do"><li>Create the reader in a free Cloudflare account. Make up a passcode there.<br><a class="ph" href="https://deploy.workers.cloudflare.com/?url=https://github.com/Cxgfree/game-scores/tree/main/reader" target="_blank" rel="noopener">Set up the reader</a></li><li>Enter its address and your passcode here.<label for="rurl">Reader address</label><input id="rurl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name.workers.dev"><label for="rpass">Passcode</label><input id="rpass" type="password" autocomplete="off" autocapitalize="off">${btn('setreader','','Connect','main')}</li></ol><p class="soft small">Until then, use the DeepSeek app and paste its reply.</p>`}
- <p class="soft small">Your scores stay on this device. Backups leave out the reader address and passcode.</p><p class="soft small">Version 7</p>`},
+ <p class="soft small">Your scores stay on this device. Backups leave out the reader address and passcode.</p><p class="soft small">Version 8</p>`},
 'new'(){const k=F.game||'jaipur',G=GAMES[k],cup=S.cups[F.cup],ids=cup?cup.players:active().map(p=>p.id);
  const cups=list('cups').filter(c=>(c.game==='any'||c.game===k)&&!cupResult(c,list('games')).win);
  return`${btn('back','play','Back','link')}<h1>${G.simple?'Add result':'New game'}</h1><div class="chips">${Object.keys(GAMES).map(x=>chip('kind',x,esc(GAMES[x].name),x===k)).join('')}</div>
@@ -427,7 +447,7 @@ player(id){const p=S.players[id];if(!p)return`<h1>Player not found</h1>${btn('ba
  ${G.some(g=>g.players.includes(id))||list('cups').some(c=>c.players.includes(id))?btn('hide',id,p.hidden?'Show in player lists':'Hide from player lists','link'):danger('delplayer',id,'Delete player')}`},
 cups(){const G=list('games'),c=list('cups').sort((a,b)=>b.at-a.at);
  return`<h1>Competitions</h1>${c.length?rows(c.map(x=>{const r=cupResult(x,G),top=Math.max(...Object.values(r.wins)),l=Object.keys(r.wins).filter(p=>r.wins[p]===top);
- return`<li>${btn('open','cup-'+x.id,`<span class="grow"><b>${esc(x.name)}</b><span class="soft small">${r.win?nm(r.win)+' won':r.n?`${l.map(nm).join(' and ')} ${l.length>1?'lead':'leads'} with ${top}`:'No games yet'}</span></span><span class="soft small">${r.n} played</span>`,'row')}</li>`})):'<div class="empty"><h3>No competitions yet</h3><p style="margin:6px 0 0">Race to a number of wins, or play a set number of games.</p></div>'}${btn('newcup','','New competition','main')}`},
+ return`<li>${btn('open','cup-'+x.id,`<span class="grow"><b>${esc(x.name)}</b><span class="soft small">${r.win?nm(r.win)+' won':r.n?`${l.map(nm).join(' and ')} ${l.length>1?'lead':'leads'} with ${top}`:'No games yet'}</span></span><span class="soft small">${r.n} played</span>`,'row')}</li>`})):'<div class="empty"><h3>No competitions yet</h3><p style="margin:6px 0 0">Race to a number of wins, or play a set number of games.</p></div>'}${btn('newcup','','New competition','main')}${winsBox()}`},
 newcup(){const c=F.c||={game:'any',format:'first',n:'5',ps:[]};
  return`${btn('back','cups','Back','link')}<h1>New competition</h1><label for="cname">Name</label><input id="cname" data-k="cname" maxlength="40" autocomplete="off" value="${esc(F.cname)}">
  <div class="lab">Game</div><div class="chips">${[['any','All games'],...Object.entries(GAMES).map(([k,g])=>[k,g.name])].map(([v,t])=>chip('cgame',v,esc(t),c.game===v)).join('')}</div>
@@ -661,6 +681,7 @@ const A={
  delgame:async v=>{if(armed!=='delgame'+v){sure('delgame'+v);document.querySelector('details').open=true;return}armed=null;if(await del('games',v,'Game deleted.'))go('play')},
  hide:async v=>{if(await patch('players',v,{hidden:!S.players[v].hidden}))paint()},
  delplayer:async v=>{if(sure('delplayer'+v)&&await del('players',v,'Player deleted.'))go('standings')},
+ period:v=>{if(v==='dates'&&!span.from){const t=new Date();span.from=iso(new Date(t.getFullYear(),t.getMonth(),1));span.to=iso(t)}span.p=v;paint()},
  newcup:()=>{F={};go('newcup')},cgame:v=>{F.c.game=v;paint()},cfmt:v=>{F.c.format=v;paint()},cpick:v=>{F.c.ps=tog(F.c.ps,v,99);paint()},
  savecup:async()=>{const c=F.c,n=N(F.cn??'5'),name=(F.cname||'').trim();
   const m=!name?'Enter a name.':!n?'Enter a number from 1 to 999.':c.ps.length<2?'Pick 2 players or more.':'';if(m){$('msg').textContent=m;return}
@@ -676,11 +697,12 @@ document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
  if(d.photo){const f=t.files[0];t.value='';if(f)await readPhoto(d.photo,f);return}
  if(d.import){const f=t.files[0];t.value='';if(!f)return;let x='';try{x=await f.text()}catch{return note('This file did not open. Try again.')}return bringIn(x)}
  if(d.add&&t.value){F.shot[d.add][t.value]=1;t.blur();paint();keep();return}
+ if(d.span){span[d.span]=t.value;$('wins').innerHTML=winsList();keep();return} // Redraw the list only, so the iPhone date picker stays open.
  if(d.k==='cup'){F.cup=t.value;const c=S.cups[F.cup];if(c)F.ps=(F.ps||[]).filter(p=>c.players.includes(p));t.blur();paint();keep()}
  if(d.date&&t.value){const g=S.games[d.date],o=new Date(g.at),[y,m,x]=t.value.split('-').map(Number);await patch('games',d.date,{at:new Date(y,m-1,x,o.getHours(),o.getMinutes(),o.getSeconds()).getTime()},'Date saved.')}});
-const keep=()=>window.claude?.hot?.snapshot?.(()=>({F,kind,from}));
+const keep=()=>window.claude?.hot?.snapshot?.(()=>({F,kind,from,span}));
 
-async function start(d){if(d?.F){F=d.F;if(F.shot?.wait)F.shot={p:F.shot.p,oops:OOPS.closed};kind=d.kind||'all';from=d.from||'play'}last=route();paint();keep();
+async function start(d){if(d?.F){F=d.F;if(F.shot?.wait)F.shot={p:F.shot.p,oops:OOPS.closed};kind=d.kind||'all';from=d.from||'play';if(PERIODS[d.span?.p])span=d.span}last=route();paint();keep();
  const t=setTimeout(()=>{late=true;if(state==='loading')paint();else note('Your scores are out of date. Check your connection.')},10000);
  try{db=await window.claude?.use?.('db')}catch{db=null}
  if(!db){clearTimeout(t);state='none';return paint()}
